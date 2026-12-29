@@ -21,7 +21,7 @@ public sealed class StorePrivacyTests(ApiPostgresFixture fixture)
         "name", "photoUrl", "about", "district", "instagramUrl", "accent", "botUsername", "today",
         "delivery", "delivery.mode", "delivery.fixedFee", "delivery.baseFee", "delivery.perKmFee", "delivery.maxRadiusKm",
         "delivery.freeFromSubtotal", "delivery.freeFromPortions", "delivery.freeWithinKm", "delivery.pickup",
-        "days", "days.id", "days.date", "days.status", "days.deadlineAt", "days.acceptingOrders",
+        "days", "days.id", "days.date", "days.status", "days.deadlineAt", "days.acceptingOrders", "days.orderUrl",
 
         "menu.id", "menu.date", "menu.deadlineAt", "menu.deliveryFrom", "menu.deliveryTo", "menu.status", "menu.acceptingOrders", "menu.sellMode",
         "menu.items", "menu.items.id", "menu.items.kind", "menu.items.dishId", "menu.items.setId", "menu.items.name", "menu.items.description",

@@ -34,6 +34,14 @@ public sealed class StoreSites(StoreCache cache, IOptions<StoreOptions> options)
             },
             cancellationToken);
 
+    /// <summary>
+    /// The address of the site that had this host's name before its cook chose another one; null: there is none, or it is off.
+    /// </summary>
+    public async Task<string?> MovedToAsync(HostString host, CancellationToken cancellationToken) =>
+        SlugOf(host) is { } slug && await cache.GetAsync($"moved {slug}", (services, token) => LoadMovedAsync(services, slug, token), cancellationToken) is { } now
+            ? options.Value.UrlOf(now)
+            : null;
+
     private string? SlugOf(HostString host)
     {
         var suffix = options.Value.HostSuffix;
@@ -54,6 +62,16 @@ public sealed class StoreSites(StoreCache cache, IOptions<StoreOptions> options)
             .Join(
                 db.Cooks.IgnoreQueryFilters([TenantFilter.Name]), site => site.CookId, cook => cook.Id,
                 (site, cook) => new StoreSite(site.CookId, site.Slug, cook.Status == CookStatus.Suspended))
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
+    private static Task<string?> LoadMovedAsync(IServiceProvider services, string slug, CancellationToken cancellationToken)
+    {
+        var db = services.GetRequiredService<PreppaDbContext>();
+        return db.CookSiteOldSlugs.IgnoreQueryFilters([TenantFilter.Name]).Where(old => old.Slug == slug)
+            .Join(
+                db.CookSites.IgnoreQueryFilters([TenantFilter.Name]).Where(site => site.Enabled), old => old.CookId, site => site.CookId,
+                (old, site) => site.Slug)
             .FirstOrDefaultAsync(cancellationToken);
     }
 }

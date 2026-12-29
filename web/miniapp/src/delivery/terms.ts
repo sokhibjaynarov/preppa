@@ -124,8 +124,11 @@ export function customerView(terms: DeliveryTerms): CustomerDeliveryTerms {
 /** An amount for a text that does not name the currency itself: "8 000 so'm", "8,000 UZS". */
 const sum = (amount: number) => t('sum', { sum: money(amount) })
 
+/** What the sentences need: a cook's public site only says that there is a pickup, not where. */
+type ShownTerms = Omit<CustomerDeliveryTerms, 'pickup'> & { pickup: unknown }
+
 /** The free conditions joined by "yoki" ("100 000 so'mdan yoki 2 km ichida"); null without one or in free mode. */
-function freeConditions(terms: CustomerDeliveryTerms): string | null {
+function freeConditions(terms: ShownTerms): string | null {
   if (terms.mode === 'free') return null
   const parts = [
     terms.freeFromSubtotal !== null ? t('deliveryFreeFromSum', { sum: sum(terms.freeFromSubtotal) }) : null,
@@ -138,7 +141,7 @@ function freeConditions(terms: CustomerDeliveryTerms): string | null {
 }
 
 /** The terms in plain sentences, one per line: the customer's menu card (C1) and the cook's preview (K1, K2). */
-export function summaryLines(terms: CustomerDeliveryTerms): string[] {
+export function summaryLines(terms: ShownTerms): string[] {
   const lines: string[] = []
   switch (terms.mode) {
     case 'free':

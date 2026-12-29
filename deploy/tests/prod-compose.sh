@@ -32,7 +32,8 @@ config() { # <file> <compose options…>
 }
 config config.json
 config commands.json --profile commands
-printf '%s\n' POSTGRES_APP_PASSWORD=ci-restricted PRIVACY_URL=https://example.invalid/privacy/ >>"$work/.env"
+printf '%s\n' POSTGRES_APP_PASSWORD=ci-restricted PRIVACY_URL=https://example.invalid/privacy/ \
+  'STORE_HOSTS=*.example.invalid' STORE_HOST_SUFFIX=.example.invalid >>"$work/.env"
 config restricted.json --profile commands
 
 python3 -I - "$work/config.json" "$work/commands.json" "$work/restricted.json" <<'PY'
@@ -63,6 +64,8 @@ assert env["Jobs__MaxPoolSize"] == "8"
 assert env["Monitoring__Resources__Enabled"] == "true"
 assert (env["Wlcm__Environment"], env["Wlcm__SandboxCookIds"]) == ("Production", ""), "test payment keys are for nobody by default"
 assert env["Telegram__PrivacyUrl"] == "", "the bot links to the privacy policy before the page is there"
+assert env["Store__HostSuffix"] == "", "cooks' sites are on before their hosts are there"
+assert s["caddy"]["environment"]["STORE_HOSTS"] == "*.shop.localhost"
 assert env["Backup__AgeRecipient"].startswith("age1")
 assert env["Backup__Offsite__Bucket"] == "preppa-backups", "off-site backups bucket"
 assert s["caddy"]["environment"]["SITE_PREFIX"] == "http://"
@@ -105,6 +108,7 @@ assert "ci-password" not in json.dumps(after["api"]), "the API still has the own
 assert login(after["commands"]) == owner and after["commands"]["environment"]["Database__AppPassword"] == "ci-restricted"
 assert after["commands"]["image"] == after["api"]["image"]
 assert after["api"]["environment"]["Telegram__PrivacyUrl"] == "https://example.invalid/privacy/", "PRIVACY_URL"
+assert (after["api"]["environment"]["Store__HostSuffix"], after["caddy"]["environment"]["STORE_HOSTS"]) == (".example.invalid", "*.example.invalid"), "cooks' sites"
 different = {key for key in after["commands"]["environment"] if after["commands"]["environment"][key] != after["api"]["environment"].get(key)}
 assert different == {"ConnectionStrings__Postgres", "Database__AppPassword"}, different
 print("production compose file ok")

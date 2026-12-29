@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Preppa.Api.Auth;
 using Preppa.Api.Cooks;
 using Preppa.Api.Customers;
+using Preppa.Api.Telegram.MenuPosts;
 using Preppa.Domain;
 using Preppa.Domain.Cooks;
 using Preppa.Infrastructure.Images;
@@ -35,6 +36,7 @@ public static class StoreEndpoints
         group.MapGet("", HomeAsync);
         group.MapGet("menus/{id:long}", MenuAsync);
         group.MapGet("dishes", DishesAsync);
+        endpoints.MapStorePage();
         return endpoints;
     }
 
@@ -79,7 +81,10 @@ public static class StoreEndpoints
     private static StoreSite Site(HttpContext http) => http.Features.GetRequiredFeature<StoreSite>();
 
     private static async Task<Ok<StoreResponse>> HomeAsync(HttpContext http, StoreSites sites, CancellationToken cancellationToken) =>
-        TypedResults.Ok(await sites.ReadAsync(Site(http), "home", async (db, services, token) =>
+        TypedResults.Ok(await ReadHomeAsync(sites, Site(http), cancellationToken));
+
+    internal static Task<StoreResponse> ReadHomeAsync(StoreSites sites, StoreSite site, CancellationToken cancellationToken) =>
+        sites.ReadAsync(site, "home", async (db, services, token) =>
         {
             var now = services.GetRequiredService<TimeProvider>().GetUtcNow();
             var row = await db.Cooks.AsNoTracking()
@@ -88,7 +93,8 @@ public static class StoreEndpoints
                     cook.DisplayName, cook.PhotoKey, cook.District, site.About, site.Instagram, site.Accent,
                 })
                 .SingleAsync(token);
-            var bot = await db.CookBots.Where(row => row.Status == CookBotStatus.Active).Select(row => row.Username).FirstOrDefaultAsync(token);
+            var bot = await db.CookBots.Where(row => row.Status == CookBotStatus.Active)
+                .Select(row => new { row.Username, row.HasMainWebApp }).FirstOrDefaultAsync(token);
             var days = await PublishedMenus.DaysAsync(db, now, token);
             return new StoreResponse(
                 row.DisplayName,
@@ -97,11 +103,18 @@ public static class StoreEndpoints
                 row.District,
                 row.Instagram is { } name ? InstagramName.Url(name) : null,
                 row.Accent,
-                bot,
+                bot?.Username,
                 StoreDeliveryTerms.Of(await CustomerAddressView.TermsAsync(db, token)),
                 TashkentTime.Today(now),
-                [.. days.Select(menu => new StoreDay(menu.Id, menu.Date, menu.Status, menu.DeadlineAt, PublishedMenus.AcceptsOrders(menu, now)))]);
-        }, cancellationToken));
+                [.. days.Select(menu =>
+                {
+                    var accepting = PublishedMenus.AcceptsOrders(menu, now);
+                    var url = accepting && bot is not null
+                        ? MenuPostRenderer.StartUrl(bot.Username, bot.HasMainWebApp, MenuPostRenderer.StartPayload(menu.Id))
+                        : null;
+                    return new StoreDay(menu.Id, menu.Date, menu.Status, menu.DeadlineAt, accepting, url);
+                })]);
+        }, cancellationToken);
 
     /// <summary>One of the days on the site; an earlier menu is 404, so its ids do not tell a stranger how the cook sold.</summary>
     private static async Task<Results<Ok<StoreMenuResponse>, NotFound>> MenuAsync(
@@ -119,10 +132,13 @@ public static class StoreEndpoints
     }
 
     private static async Task<Ok<List<StoreDish>>> DishesAsync(HttpContext http, StoreSites sites, CancellationToken cancellationToken) =>
-        TypedResults.Ok(await sites.ReadAsync(
-            Site(http),
+        TypedResults.Ok(await ReadDishesAsync(sites, Site(http), cancellationToken));
+
+    internal static Task<List<StoreDish>> ReadDishesAsync(StoreSites sites, StoreSite site, CancellationToken cancellationToken) =>
+        sites.ReadAsync(
+            site,
             "dishes",
             async (db, services, token) =>
                 (await PublishedMenus.DishesAsync(db, services.GetRequiredService<ImageUrls>(), token)).Select(StoreDish.Of).ToList(),
-            cancellationToken));
+            cancellationToken);
 }

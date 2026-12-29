@@ -14,7 +14,7 @@ COPY web/scripts/ ../scripts/
 ARG LANDING_SITE_URL=""
 ARG LANDING_LEGAL_OPERATOR=""
 ENV VITE_PRIVACY_URL=${LANDING_LEGAL_OPERATOR:+$LANDING_SITE_URL/privacy/}
-# Also checks the bundle size budget (scripts/bundle-size.mjs).
+# The Mini App and the cooks' sites; also checks their size budgets (scripts/bundle-size.mjs, scripts/store-size.mjs).
 RUN npm run build
 
 FROM --platform=$BUILDPLATFORM node:24-alpine AS admin
@@ -64,6 +64,7 @@ RUN node /csp-hashes.mjs dist > /landing-csp.caddy
 
 FROM caddy:2.11.9-alpine
 COPY --from=miniapp /web/miniapp/dist /srv/app
+COPY --from=miniapp /web/miniapp/dist-store /srv/store
 COPY --from=admin /web/admin/dist /srv/admin
 COPY --from=landing /web/landing/dist /srv/landing
 COPY --from=landing /landing-csp.caddy /etc/caddy/landing-csp.caddy

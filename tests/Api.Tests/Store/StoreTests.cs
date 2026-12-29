@@ -142,6 +142,30 @@ public sealed class StoreTests(ApiPostgresFixture fixture)
         Assert.False((await StoreApi.ReadAsync<StoreMenuResponse>(Services, visitor, slug, $"/menus/{world.MenuId}")).AcceptingOrders);
     }
 
+    /// <summary>The order button's plain link: the Mini App at once where the bot has a main one, else the bot's chat.</summary>
+    [Fact]
+    public async Task OpenDay_HasALinkToItsMenuInTheBot_AClosedOneNone()
+    {
+        var world = await CustomerApi.SeedWorldAsync(Services);
+        var closed = await CustomerApi.SeedWorldAsync(Services, deadline: DateTimeOffset.UtcNow.AddMinutes(-1));
+        var slug = await StoreApi.OpenAsync(Services, world.Cook.CookId);
+        var closedSlug = await StoreApi.OpenAsync(Services, closed.Cook.CookId);
+        using var visitor = fixture.CreateClient();
+
+        Assert.Equal($"https://t.me/cook_{world.Cook.BotId}_bot?start=m_{world.MenuId}", await UrlAsync(slug));
+        Assert.Null(await UrlAsync(closedSlug));
+
+        await StoreApi.WriteAsync(Services, db => db.CookBots.IgnoreQueryFilters().Where(bot => bot.CookId == world.Cook.CookId)
+            .ExecuteUpdateAsync(set => set.SetProperty(bot => bot.HasMainWebApp, true), Ct));
+        Assert.Equal($"https://t.me/cook_{world.Cook.BotId}_bot?startapp=m_{world.MenuId}", await UrlAsync(slug));
+
+        await StoreApi.WriteAsync(Services, db => db.CookBots.IgnoreQueryFilters().Where(bot => bot.CookId == world.Cook.CookId)
+            .ExecuteUpdateAsync(set => set.SetProperty(bot => bot.Status, CookBotStatus.TokenRevoked), Ct));
+        Assert.Null(await UrlAsync(slug));
+
+        async Task<string?> UrlAsync(string name) => Assert.Single((await StoreApi.ReadAsync<StoreResponse>(Services, visitor, name)).Days).OrderUrl;
+    }
+
     /// <summary>§9.1: without a working bot the site shows the menu but names no bot to order in.</summary>
     [Fact]
     public async Task WithoutAWorkingBot_NoBotIsNamed()

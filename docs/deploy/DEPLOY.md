@@ -280,6 +280,17 @@ Yuristga savollar (matnlar bularni ataylab aytmaydi):
 5. Oshpaz ketgandan keyin buyurtma va to'lov yozuvlari qancha saqlanadi.
 6. Shartlar: taqiqlangan ishlar, javobgarlik, o'zgartirish tartibi, nizolar, rozilik qanday qayd etiladi, telefon mijozini kiritgan oshpazning majburiyati, oshpazning huquqiy maqomi (YaTT, o'zini o'zi band qilgan).
 
+### 6.3. Oshpaz saytlari (`<nom>.preppa.uz`, 21-qadam)
+
+Sozlanmaguncha serverda sayt yo'q va hech narsa o'zgarmaydi. Yoqish tartibi (avval Cloudflare, keyin `.env`):
+
+1. **Tunnel:** `preppa-prod` → Public Hostnames → Subdomain `*`, Domain `preppa.uz`, Service HTTP → `caddy:80`. **Ro'yxatda eng oxirgi tursin:** tunnel qoidalarni yuqoridan pastga o'qiydi, `*` tepada bo'lsa `app.` va `admin.`ni ham oladi (ular Caddy'da baribir to'g'ri ochiladi, lekin tartibga tayanmang).
+2. **DNS:** `*` yozuvi: CNAME → `<tunnel id>.cfargotunnel.com`, Proxied. Cloudflare wildcard uchun uni o'zi yaratmasligi mumkin. Universal SSL `*.preppa.uz`ni qoplaydi.
+3. **Server `.env`:** `STORE_HOSTS=*.preppa.uz`, `STORE_HOST_SUFFIX=.preppa.uz` (ikkalasi birga) → joriy relizni qayta deploy qiling (2.4).
+4. **Tekshiruv:** `curl -sI https://bunday-oshpaz-yoq.preppa.uz/ | head -1` 404; `app.`, `admin.`, `api.` va `preppa.uz` avvalgidek 200.
+
+O'chirish: ikkala qatorni bo'shatib, 2.4. Saytlar qidiruvda faqat production'da chiqadi (`LANDING_INDEXABLE`).
+
 ## 7. Ulanishlar va xotira
 
 | | Chegara |
@@ -394,7 +405,7 @@ Qo'llab bo'lmaydigan to'lov (`owner.wlcm_payment_unapplied`: hisob-faktura allaq
 - **Cloudflare sozlamalari** (domen zonasida, bir marta; Caddy qoidasi ikkinchi himoya): SSL/TLS → **Edge Certificates** → **Always Use HTTPS**: On (yo'naltirish Cloudflare'ning o'zida, serverga yetmasdan); **Minimum TLS Version**: TLS 1.2. Shu sahifadagi **HSTS** yoqilmaydi: sarlavhani Caddy yuboradi, ikki joyda turmasin.
 - **HSTS nimani anglatadi:** sahifani bir marta ochgan brauzer bir yil davomida shu domenni faqat HTTPS'da ochadi. Domen Cloudflare'dan olinsa ham, unda HTTPS ishlab turishi shart.
 - **Tashrif buyuruvchining IP manzili:** API so'rovlarni manzil bo'yicha cheklaydi. Tunnel ortida Caddy uni Cloudflare'ning `CF-Connecting-IP`idan oladi (`TRUSTED_PROXIES: private_ranges`, production va tunnel'li test server); mijoz o'zi yozgan `X-Forwarded-For` API'ga yetmaydi. Portlari ochiq stack'da (`deploy/docker-compose.yml`ning o'zi) bu sozlama yo'q va qo'yilmaydi: u yerda mijoz istalgan manzilni yozib yubora olardi.
-- **Qidiruv tizimlari:** API, Mini App va admin `X-Robots-Tag: noindex, nofollow` yuboradi. Landing faqat production'da indekslanadi: `LANDING_INDEXABLE: "true"` faqat `deploy/prod/docker-compose.yml`da, `.env`da emas.
+- **Qidiruv tizimlari:** API, Mini App va admin `X-Robots-Tag: noindex, nofollow` yuboradi. Landing va oshpaz saytlari faqat production'da indekslanadi: `LANDING_INDEXABLE: "true"` faqat `deploy/prod/docker-compose.yml`da, `.env`da emas.
 - **Nomida xesh bor fayllar** (`/assets/*`, landing'da `/_astro/*`): fayl bor bo'lsa bir yillik kesh. Fayl yo'q bo'lsa 404 va `no-store`: brauzer ham, Cloudflare ham uni saqlamaydi, aks holda fayl paydo bo'lgandan keyin ham 404 qaytaverardi.
 - **HTML va qolgan fayllar:** `no-cache`, har ochilganda serverdan tekshiriladi, yangi reliz darhol ko'rinadi.
 - **Keshni tozalash:** Cloudflare → domen → Caching → Configuration → **Purge Everything**. Oddiy deploy'da kerak emas; sahifa eski yoki buzuq ko'rinsa birinchi qadam shu.

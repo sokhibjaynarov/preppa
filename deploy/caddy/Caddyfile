@@ -1,4 +1,5 @@
-# Four sites (deploy/.env): the API, the Mini App, the admin panel and the landing page; www.<landing> leads to the last.
+# Five sites (deploy/.env): the API, the Mini App, the admin panel, the landing page (www.<landing> leads to it) and the
+# cooks' public sites, one name for each cook under a wildcard.
 # "localhost" and "*.localhost" get certificates from Caddy's local CA; a public domain gets one from Let's Encrypt.
 # The frontends call relative /api (SPEC: no CORS, same origin), proxied here to the API.
 # SITE_PREFIX: empty (Caddy terminates TLS) or "http://" behind a Cloudflare Tunnel (deploy/docker-compose.tunnel.yml),
@@ -215,6 +216,52 @@
 		handle {
 			header Cache-Control "no-cache"
 			file_server
+		}
+	}
+}
+
+# The cooks' public sites (21-qadam): in production *.preppa.uz; the names above win over the wildcard. The API writes every
+# page (StorePage.cs: the head of a link's preview), so all that is not named here goes to its /store-page and
+# nothing else of the API is on these hosts. Cooks write no HTML: scripts, styles and requests come from the site itself only.
+# The default keeps a compose file that does not name the hosts valid.
+{$SITE_PREFIX}{$STORE_HOSTS:*.shop.localhost} {
+	import common
+	import csp_base "'none'"
+	import origins
+	import csp_full "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: {photo_origin}; font-src 'self'; connect-src 'self'"
+	header Permissions-Policy "camera=(), geolocation=(), microphone=(), payment=(), usb=()"
+	header X-Frame-Options "DENY"
+	root * /srv/store
+
+	# As the landing page: search engines may have the production sites only.
+	@not_production not vars {env.LANDING_INDEXABLE} true
+	header @not_production X-Robots-Tag "noindex, nofollow"
+
+	route {
+		import https_only
+
+		# "/../tg/1" behind /store-page would be /tg/1 for the API.
+		@climbing vars_regexp {http.request.uri.path} (^|/)\.\.(/|$)
+		respond @climbing 404
+
+		@api path /api/store /api/store/* /api/client-errors/csp
+		handle @api {
+			import api
+		}
+		handle /api/* {
+			respond 404
+		}
+
+		# Fixed names, because the page that loads them is the API's; asked again each time, so a deploy is picked up at once.
+		@files path /store.js /store.css
+		handle @files {
+			header Cache-Control "no-cache"
+			file_server
+		}
+
+		handle {
+			rewrite * /store-page{uri}
+			import api
 		}
 	}
 }
