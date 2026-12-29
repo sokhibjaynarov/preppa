@@ -1,0 +1,148 @@
+@import '../index.css';
+
+/*
+ * A cook's site in the cook's own color. The components are the Mini App's, so the colors come in under the names Telegram's
+ * theme has there. The server writes data-accent on <html>. store/colors.test.ts measures every color below.
+ */
+:root {
+  --accent: #a21848;
+  --accent-pale: #f79ab8;
+  --shade: #fcf1f4;
+  --shade-dark: #2a1a20;
+
+  --tg-theme-bg-color: #ffffff;
+  --tg-theme-text-color: #1d1719;
+  --tg-theme-hint-color: #635b5e;
+  --tg-theme-secondary-bg-color: var(--shade);
+  --tg-theme-link-color: var(--accent);
+  --tg-theme-button-color: var(--accent);
+  --tg-theme-button-text-color: #ffffff;
+}
+
+:root[data-accent='orange'] {
+  --accent: #a03d08;
+  --accent-pale: #f7a878;
+  --shade: #fdf3ec;
+  --shade-dark: #2b1e16;
+}
+
+:root[data-accent='green'] {
+  --accent: #28682f;
+  --accent-pale: #8fd397;
+  --shade: #f0f7f0;
+  --shade-dark: #18251a;
+}
+
+:root[data-accent='teal'] {
+  --accent: #0a686c;
+  --accent-pale: #79cfd2;
+  --shade: #ecf7f7;
+  --shade-dark: #152526;
+}
+
+:root[data-accent='blue'] {
+  --accent: #1d5aa6;
+  --accent-pale: #98c0f3;
+  --shade: #eff5fc;
+  --shade-dark: #172230;
+}
+
+:root[data-accent='plum'] {
+  --accent: #69378a;
+  --accent-pale: #d0aae8;
+  --shade: #f7f1fa;
+  --shade-dark: #241a2b;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --tg-theme-bg-color: #171415;
+    --tg-theme-text-color: #f4eff1;
+    --tg-theme-hint-color: #aea4a8;
+    --tg-theme-secondary-bg-color: var(--shade-dark);
+    --tg-theme-link-color: var(--accent-pale);
+  }
+}
+
+@layer components {
+  /* The server draws this header too, before the script comes: these names are in StorePage.cs. */
+  .store-head {
+    padding: calc(1rem + env(safe-area-inset-top)) 1.25rem 1.5rem;
+    background: var(--accent);
+    color: #ffffff;
+  }
+
+  .store-head > * {
+    max-width: 60rem;
+    margin-inline: auto;
+  }
+
+  .store-name {
+    font-size: clamp(2.5rem, 13vw, 5rem);
+    font-weight: 800;
+    line-height: 0.95;
+    letter-spacing: -0.04em;
+    text-wrap: balance;
+  }
+
+  .store-message {
+    display: grid;
+    min-height: 100dvh;
+    align-content: center;
+    gap: 0.75rem;
+    padding: 1.5rem;
+    background: var(--accent);
+    color: #ffffff;
+  }
+
+  .store-message h1 {
+    font-size: 2.25rem;
+    font-weight: 800;
+    line-height: 1.05;
+    letter-spacing: -0.03em;
+  }
+
+  .store-head :focus-visible,
+  .store-message :focus-visible {
+    outline-color: #ffffff;
+  }
+
+  /* The days are tabs of the header; the picked one is a piece of the page below, joined to it by two rounded corners. */
+  .store-tab {
+    position: relative;
+    min-height: 2.75rem;
+    padding-inline: 1.125rem;
+    border-radius: 0.875rem 0.875rem 0 0;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .store-tab[aria-current='true'] {
+    background: var(--color-tg-bg);
+    color: var(--color-tg-text);
+  }
+
+  .store-tab[aria-current='true']:focus-visible {
+    outline-color: var(--color-tg-link);
+    outline-offset: -4px;
+  }
+
+  .store-tab[aria-current='true']::before,
+  .store-tab[aria-current='true']::after {
+    position: absolute;
+    bottom: 0;
+    width: 0.75rem;
+    height: 0.75rem;
+    content: '';
+  }
+
+  .store-tab[aria-current='true']::before {
+    right: 100%;
+    background: radial-gradient(circle at 0 0, transparent 0.72rem, var(--color-tg-bg) 0.75rem);
+  }
+
+  .store-tab[aria-current='true']::after {
+    left: 100%;
+    background: radial-gradient(circle at 100% 0, transparent 0.72rem, var(--color-tg-bg) 0.75rem);
+  }
+}

@@ -34,7 +34,8 @@ public sealed record StoreDeliveryTerms(
 }
 
 /// <param name="AcceptingOrders">Open and before the deadline, by the server's clock.</param>
-public sealed record StoreDay(long Id, DateOnly Date, MenuStatus Status, DateTimeOffset DeadlineAt, bool AcceptingOrders);
+/// <param name="OrderUrl">Opens this day's menu in the cook's bot; null: no orders for it now, or the cook has no working bot.</param>
+public sealed record StoreDay(long Id, DateOnly Date, MenuStatus Status, DateTimeOffset DeadlineAt, bool AcceptingOrders, string? OrderUrl);
 
 /// <param name="BotUsername">Where the order is finished; null while the cook has no working bot: the site then takes no orders.</param>
 /// <param name="Today">The Tashkent date by the server's clock.</param>

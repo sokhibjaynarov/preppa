@@ -8,5 +8,6 @@
 !deploy/caddy/csp-hashes.mjs
 **/node_modules/
 **/dist/
+**/dist-store/
 **/.env
 **/.env.*

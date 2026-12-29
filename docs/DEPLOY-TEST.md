@@ -238,6 +238,7 @@ A variantdagi 6-band jadvali, qo'shimcha va farqlari bilan:
 | `WLCM_ENVIRONMENT`, `WLCM_PROVIDERS`, `WLCM_ORDER_PREFIX` | `Sandbox`, `click,payme` (sandbox faqat shularni qamraydi), `stg` (dev `dev`, prod `preppa`: bir kalitdagi muhitlarni ajratadi) |
 | `WLCM_SANDBOX_COOK_IDS` | bo'sh yoki `all`: sinov kalitlari bilan ilovalar hamma oshpazga ochiq (production'da bo'sh bo'lsa hech kimga) |
 | `LANDING_PAYMENT_APPS` | ixtiyoriy, `click,payme` (landing narx kartasidagi logolar) |
+| `STORE_HOSTS`, `STORE_HOST_SUFFIX` | oshpaz sayti sinovi uchun (21-qadam): `aziza-preppa.neutron.uz`, `-preppa.neutron.uz`. Bitta host: tunnel'ga shu hostname qo'shiladi, sinov oshpazining sayti nomi `aziza` bo'ladi. Bo'sh bo'lsa sayt tashqaridan ochilmaydi |
 
 ### 11.6. Birinchi ishga tushirish
 

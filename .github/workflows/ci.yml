@@ -123,6 +123,10 @@ jobs:
       - name: Landing page on its own domain (uz and /ru/, bot links, site URL, headers, 404)
         run: deploy/smoke/landing.sh preppa_ci_bot landing.localhost
 
+      - name: A cook's public site on its own host (wildcard, link preview, script, nothing else of the API)
+        run: |
+          deploy/smoke/store.sh .shop.localhost 443 docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At'
+
       - name: Tunnel mode compose file opens no host port and runs cloudflared (deploy/docker-compose.tunnel.yml)
         run: |
           printf 'DEPLOY_TARGET=tunnel\r\nCLOUDFLARE_TUNNEL_TOKEN=ci-placeholder\n' >> deploy/.env

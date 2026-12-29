@@ -133,6 +133,8 @@ services:
       Wlcm__WebhookSecret: ${WLCM_WEBHOOK_SECRET:-}
       Wlcm__Providers: ${WLCM_PROVIDERS:-click,payme}
       Wlcm__OrderPrefix: ${WLCM_ORDER_PREFIX:-preppa}
+      # The cooks' public sites (21-qadam): ".preppa.uz". Empty: this server has none (docs/deploy/DEPLOY.md, "Oshpaz saytlari").
+      Store__HostSuffix: ${STORE_HOST_SUFFIX:-}
       # NightlyBackup: only the owner's age public key is on the server (docs/deploy/DEPLOY.md, "age kaliti").
       Backup__Directory: /backups
       Backup__AgeRecipient: ${BACKUP_AGE_RECIPIENT:?BACKUP_AGE_RECIPIENT (age1…) is required}
@@ -183,7 +185,9 @@ services:
       LANDING_DOMAIN: ${LANDING_DOMAIN:?LANDING_DOMAIN is required}
       # Leads to the landing page once the tunnel has this hostname too (docs/deploy/DEPLOY.md, "Domen olingach").
       WWW_DOMAIN: www.${LANDING_DOMAIN}
-      # The production landing page is the only site search engines may index (Caddyfile, X-Robots-Tag).
+      # The cooks' public sites, the hosts of STORE_HOST_SUFFIX: "*.preppa.uz". Unset: a name nobody can reach.
+      STORE_HOSTS: ${STORE_HOSTS:-*.shop.localhost}
+      # The production landing page and the cooks' sites are what search engines may index (Caddyfile, X-Robots-Tag).
       LANDING_INDEXABLE: "true"
       # Content-Security-Policy: "true" enforces the full policy, anything else only reports (docs/deploy/DEPLOY.md, "CSP").
       CSP_ENFORCE: ${CSP_ENFORCE:-false}

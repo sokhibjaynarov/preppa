@@ -26,7 +26,8 @@ For people: `docs/deploy/DEPLOY.md` (production), `docs/deploy/server-setup.md` 
 # Containers and Caddy
 
 - Every container runs with a read-only root and without capabilities (Caddy keeps `NET_BIND_SERVICE`): a new place to write is a volume or a tmpfs in all three compose files. Networks: `default` (database, API), `web` (API, Caddy), `edge` (Caddy, cloudflared).
-- Security headers and the CSP of all four sites are in `deploy/caddy/Caddyfile`. A new outside origin (script, map, image, request) must be added there; the full policy only reports until `CSP_ENFORCE=true` (DEPLOY.md 10.1). The landing's inline scripts are allowed by hashes the image build computes.
+- Security headers and the CSP of all five sites are in `deploy/caddy/Caddyfile`. A new outside origin (script, map, image, request) must be added there; the full policy only reports until `CSP_ENFORCE=true` (DEPLOY.md 10.1). The landing's inline scripts are allowed by hashes the image build computes.
+- The cooks' public sites are the fifth block (`STORE_HOSTS`, API `STORE_HOST_SUFFIX`: always the same hosts). What is not named there goes to the API's `/store-page`, so nothing else of the API can be on a cook's host; a new public route of the site is added to `@api`. Checks: `deploy/tests/caddy.sh`, `deploy/smoke/store.sh`.
 - The visitor's address that the API trusts is written by Caddy (snippet `(api)`): the rule is in `src/Api/Auth/CLAUDE.md`, "Limits".
 
 # Test server

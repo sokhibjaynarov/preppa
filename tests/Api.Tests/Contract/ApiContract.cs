@@ -31,6 +31,8 @@ internal sealed class ApiContract
         ["GET /api/cook/orders/{id}/receipts/{receiptId}/image"] = "a picture",
         ["GET /api/customer/orders/{id}/receipts/{receiptId}/image"] = "a picture",
         ["GET /pay/{reference}/{provider}"] = "a page or a redirect to the payment app",
+        ["GET /store-page/{**path}"] = "a page",
+        ["HEAD /store-page/{**path}"] = "a page",
         ["POST /tg/{botId}"] = "Telegram calls it",
         ["POST /wlcm/webhook"] = "WLCM calls it",
     };

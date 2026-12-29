@@ -162,9 +162,7 @@ public sealed class MenuPostRenderer(PreppaDbContext db, GroupRefs groupRefs, Ti
         var text = Fit(title, lines, times, maxLength);
 
         var payload = StartPayload(menuId, groupRefs.Create(groupId));
-        var link = bot.HasMainWebApp == true
-            ? $"https://t.me/{bot.Username}?startapp={payload}"
-            : $"https://t.me/{bot.Username}?start={payload}";
+        var link = StartUrl(bot.Username, bot.HasMainWebApp, payload);
         var markup = closed ? null : new InlineKeyboardMarkup(InlineKeyboardButton.WithUrl(Fill(texts, "menu_post.button"), link));
         List<string> photoKeys = [.. photos.OfType<string>().Distinct().Take(PhotoCollage.MaxPhotos)];
         if (photoKeys.Count == 0 && cook.PhotoKey is { } cookKey)
@@ -174,6 +172,13 @@ public sealed class MenuPostRenderer(PreppaDbContext db, GroupRefs groupRefs, Ti
 
         return new RenderedMenuPost(text, photoKeys, markup, closed);
     }
+
+    /// <summary>Opens the Mini App at once where the bot has a main one, else the bot's chat, which answers with its button.</summary>
+    public static string StartUrl(string username, bool? hasMainWebApp, string payload) =>
+        $"https://t.me/{username}?{(hasMainWebApp == true ? "startapp" : "start")}={payload}";
+
+    /// <summary>The menu alone, for somebody who does not come from a group (a cook's site).</summary>
+    public static string StartPayload(long menuId) => string.Create(CultureInfo.InvariantCulture, $"m_{menuId}");
 
     /// <summary><c>m_&lt;menuId&gt;_g_&lt;groupRef&gt;</c>: at most 59 characters, within Telegram's 64 for a start parameter.</summary>
     public static string StartPayload(long menuId, string groupRef) =>

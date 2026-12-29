@@ -1233,6 +1233,7 @@ export type StoreDay = {
   date: string // date
   deadlineAt: string // date-time
   id: number
+  orderUrl: string | null
   status: MenuStatus
 }
 

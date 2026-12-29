@@ -29,6 +29,8 @@ public sealed class AnonymousEndpointTests(ApiPostgresFixture fixture)
         ["GET /api/store/"] = AddressLimit.Store,
         ["GET /api/store/menus/{id:long}"] = AddressLimit.Store,
         ["GET /api/store/dishes"] = AddressLimit.Store,
+        ["GET /store-page/{**path}"] = AddressLimit.Store,
+        ["HEAD /store-page/{**path}"] = AddressLimit.Store,
         ["POST /api/client-errors"] = AddressLimit.ClientErrors,
         ["POST /api/client-errors/csp"] = AddressLimit.CspReports,
     };

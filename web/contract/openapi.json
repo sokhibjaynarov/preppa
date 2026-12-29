@@ -13184,6 +13184,7 @@
           "date",
           "deadlineAt",
           "id",
+          "orderUrl",
           "status"
         ],
         "properties": {
@@ -13201,6 +13202,12 @@
           "id": {
             "type": "integer",
             "format": "int64"
+          },
+          "orderUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "status": {
             "$ref": "#/components/schemas/MenuStatus"

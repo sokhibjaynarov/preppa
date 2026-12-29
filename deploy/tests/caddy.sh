@@ -48,6 +48,7 @@ API_DOMAIN=api.example.test
 APP_DOMAIN=app.example.test
 ADMIN_DOMAIN=admin.example.test
 LANDING_DOMAIN=example.test
+STORE_HOSTS=*.example.test
 CSP_ENFORCE=yes
 ENV
 cat >"$work/test.names" <<'ENV'
@@ -135,7 +136,7 @@ both() { if [ "$1" = yes ] && [ "$2" = yes ]; then echo yes; else echo no; fi; }
 # HTTPS. Behind the tunnel only Cloudflare knows how the visitor came: X-Forwarded-Proto, which it always overwrites.
 plain=(--header 'X-Forwarded-Proto: http')
 secure=(--header 'X-Forwarded-Proto: https')
-for host in api.example.test app.example.test admin.example.test example.test; do
+for host in api.example.test app.example.test admin.example.test example.test aziza.example.test; do
   for method in GET HEAD; do
     args=("${plain[@]}")
     [ "$method" = GET ] || args+=(--head)
@@ -152,7 +153,7 @@ for host in api.example.test app.example.test admin.example.test example.test; d
   check "$host inside the stack (no X-Forwarded-Proto): no redirect, no HSTS" \
     "$(both "$(status_is "$reply" 200)" "$(none "$reply" strict-transport-security)")"
 done
-for host in localhost app.localhost admin.localhost landing.localhost; do
+for host in localhost app.localhost admin.localhost landing.localhost aziza.shop.localhost; do
   reply="$(headers "$test" "$host" / "${secure[@]}")"
   check "https://$host never gets HSTS (it would cover every port of localhost)" \
     "$(both "$(status_is "$reply" 200)" "$(none "$reply" strict-transport-security)")"
@@ -180,13 +181,14 @@ check "example.test/_astro/… missing is a 404 nobody keeps" "$(both "$(status_
 reply="$(headers "$prod" example.test /)"
 check "example.test/ is revalidated each time" "$(both "$(status_is "$reply" 200)" "$(all "$reply" 'cache-control: no-cache')")"
 
-# Search engines: only the production landing page is for them.
+# Search engines: only the production landing page and cooks' sites are for them.
 noindex='x-robots-tag: noindex, nofollow'
 for host in api.example.test app.example.test admin.example.test; do
   check "$host is not for search engines" "$(all "$(headers "$prod" "$host" /)" "$noindex")"
 done
+check "a production cook's site may be indexed" "$(none "$(headers "$prod" aziza.example.test /)" x-robots-tag)"
 check "the production landing page may be indexed" "$(none "$(headers "$prod" example.test /)" x-robots-tag)"
-for host in localhost app.localhost admin.localhost landing.localhost; do
+for host in localhost app.localhost admin.localhost landing.localhost aziza.shop.localhost; do
   check "$host (test server) is not for search engines" "$(all "$(headers "$test" "$host" /)" "$noindex")"
 done
 
@@ -203,7 +205,7 @@ check "www.landing.localhost (local stack) leads to https://landing.localhost" \
 # The visitor's address. A visitor can send both headers; Cloudflare overwrites CF-Connecting-IP, nobody overwrites
 # X-Forwarded-For. Where visitors connect to Caddy itself (no tunnel) neither is believed.
 claims=(--header 'CF-Connecting-IP: 203.0.113.9' --header 'X-Forwarded-For: 192.0.2.1')
-for route in api.example.test/api/x api.example.test/pay/ref/click app.example.test/api/x admin.example.test/api/x example.test/api/client-errors/csp; do
+for route in api.example.test/api/x api.example.test/pay/ref/click app.example.test/api/x admin.example.test/api/x example.test/api/client-errors/csp aziza.example.test/ aziza.example.test/api/store; do
   reply="$(headers "$prod" "${route%%/*}" "/${route#*/}" "${claims[@]}")"
   check "$route behind the tunnel: the API gets the address Cloudflare names, and only that" "$(all "$reply" 'x-seen: \[203\.0\.113\.9\]')"
 done
@@ -216,7 +218,7 @@ check "without a tunnel a visitor cannot choose their address" \
 report="report-uri /api/client-errors/csp"
 small() { printf "content-security-policy: frame-ancestors %s; base-uri 'self'; object-src 'none'; form-action 'self'" "$1"; }
 telegram='https://web\.telegram\.org https://\*\.telegram\.org'
-for site in "api.example.test|'none'|\(\)" "app.example.test|$telegram|\(self\)" "admin.example.test|'none'|\(\)" "example.test|'none'|\(\)"; do
+for site in "api.example.test|'none'|\(\)" "app.example.test|$telegram|\(self\)" "admin.example.test|'none'|\(\)" "example.test|'none'|\(\)" "aziza.example.test|'none'|\(\)"; do
   IFS='|' read -r host framed_by location <<<"$site"
   reply="$(headers "$prod" "$host" /)"
   check "$host: who may frame it, base, objects and forms are enforced" "$(all "$reply" "$(small "$framed_by")")"
@@ -226,7 +228,7 @@ for site in "api.example.test|'none'|\(\)" "app.example.test|$telegram|\(self\)"
     "$(all "$reply" 'x-content-type-options: nosniff' 'referrer-policy: strict-origin-when-cross-origin' \
       "permissions-policy: camera=\(\), geolocation=$location, microphone=\(\), payment=\(\), usb=\(\)")"
 done
-for host in localhost app.localhost admin.localhost landing.localhost; do
+for host in localhost app.localhost admin.localhost landing.localhost aziza.shop.localhost; do
   reply="$(headers "$test" "$host" /)"
   check "$host: CSP_ENFORCE=true enforces the full policy" \
     "$(both "$(all "$reply" "content-security-policy: default-src 'none'; .*; $report")" "$(none "$reply" content-security-policy-report-only)")"
@@ -271,6 +273,29 @@ done
 reply="$(curl --silent --header 'Host: example.test' --data '{}' "http://127.0.0.1:$prod/api/client-errors/csp")"
 check "the landing page's reports reach the API" "$([ "$reply" = 'stub POST /api/client-errors/csp' ] && echo yes || echo no)"
 check "nothing else of the API is on the landing domain" "$(status_is "$(headers "$prod" example.test /api/maps/config)" 404)"
+
+# The cooks' sites: every page is the API's /store-page, and nothing else of the API is there.
+site=aziza.example.test
+is() { if [ "$1" = "$2" ]; then echo yes; else echo no; fi; }
+for path in / '/t/12?fbclid=a%20b' /tg/1 /pay/ref/click /health /hangfire /store-page/x /index.html; do
+  reply="$(body "$prod" "$site" "$path")"
+  check "$site$path is a page of the API ($reply)" "$(is "$reply" "stub GET /store-page$path")"
+done
+for path in /api/store /api/store/menus/1 /api/client-errors/csp; do
+  check "$site$path reaches the API" "$(is "$(body "$prod" "$site" "$path")" "stub GET $path")"
+done
+for path in /api/cook/settings /api/admin/cooks /api/customer/me /api/auth/miniapp /api/client-errors /api/storefront /API/cook /../tg/1 /t/%2e%2e/%2e%2e/tg/1 /x/../../health; do
+  reply="$(headers "$prod" "$site" "$path" --path-as-is)"
+  check "$site$path is not there" "$(both "$(status_is "$reply" 404)" "$(none "$reply" x-seen)")"
+done
+for file in store.js store.css; do
+  check "$site/$file is a file, asked for again each time" \
+    "$(both "$(status_is "$(headers "$prod" "$site" "/$file")" 200)" "$(all "$(headers "$prod" "$site" "/$file")" 'cache-control: no-cache' 'content-type: text/(javascript|css).*')")"
+done
+check "app.example.test is the Mini App, not a cook's site" "$(if grep -q '/assets/' <<<"$(body "$prod" app.example.test /)"; then echo yes; else echo no; fi)"
+reply="$(headers "$test" aziza.shop.localhost /)"
+check "a cook's site loads itself and the photos, no other origin and nothing inline" \
+  "$(all "$reply" "content-security-policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: https://img\.example\.test; font-src 'self'; connect-src 'self'; $report")"
 
 [ "$failures" -eq 0 ] || { echo "$failures check(s) failed"; exit 1; }
 echo "caddy checks ok"

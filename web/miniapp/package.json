@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build && node scripts/bundle-size.mjs dist",
+    "build": "tsc -b && vite build && node scripts/bundle-size.mjs dist && npm run build:store",
+    "build:store": "vite build --config vite.store.config.ts && node scripts/store-size.mjs dist-store",
     "contract": "node ../scripts/contract.mjs miniapp",
     "lint": "oxlint",
     "preview": "vite preview",
