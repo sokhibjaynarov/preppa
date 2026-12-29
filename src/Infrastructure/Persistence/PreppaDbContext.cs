@@ -59,6 +59,10 @@ public sealed partial class PreppaDbContext(DbContextOptions<PreppaDbContext> op
 
     public DbSet<CookBotSetupStep> CookBotSetupSteps => Set<CookBotSetupStep>();
 
+    public DbSet<CookSite> CookSites => Set<CookSite>();
+
+    public DbSet<CookSiteOldSlug> CookSiteOldSlugs => Set<CookSiteOldSlug>();
+
     public DbSet<TgGroup> TgGroups => Set<TgGroup>();
 
     public DbSet<GroupAddress> GroupAddresses => Set<GroupAddress>();
@@ -117,6 +121,9 @@ public sealed partial class PreppaDbContext(DbContextOptions<PreppaDbContext> op
 
     /// <summary>The customer acting in their own Mini App session; null when the cook acts.</summary>
     internal long? CurrentCustomerUserId => tenant.CustomerUserId;
+
+    /// <summary>Nobody in particular, on the cook's public site (<see cref="CookTenant.SetVisitor"/>).</summary>
+    internal bool IsVisitor => tenant.CustomerUserId == CookTenant.VisitorUserId;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

@@ -42,6 +42,20 @@ public sealed class CheckConstraintTests(PostgresFixture fixture)
         await RefusedAsync("ck_invoices_order_count_non_negative", $"UPDATE invoices SET order_count = -1 WHERE id = {graph.InvoiceId}");
     }
 
+    /// <summary>21-qadam: a site's name becomes a host, its Instagram name a link.</summary>
+    [Theory]
+    [InlineData("ck_cook_sites_slug", "Aziza", null)]
+    [InlineData("ck_cook_sites_slug", "ab", null)]
+    [InlineData("ck_cook_sites_slug", "xn--aziza", null)]
+    [InlineData("ck_cook_sites_slug", "aziza-", null)]
+    [InlineData("ck_cook_sites_instagram", "aziza", "a/b")]
+    public async Task CookSites_NameAndInstagramHaveTheirForm(string constraint, string slug, string? instagram)
+    {
+        var graph = await CookGraph.SeedAsync(fixture, Ct);
+
+        await RefusedAsync(constraint, $"UPDATE cook_sites SET slug = {slug}, instagram = {instagram} WHERE cook_id = {graph.CookId}");
+    }
+
     [Fact]
     public Task Plans_NameIsNotBlank() => RefusedAsync(
         "ck_plans_name_not_blank",

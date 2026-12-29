@@ -74,6 +74,14 @@ public sealed class PostgresFixture : IAsyncLifetime
         return CreateContext(tenant);
     }
 
+    /// <summary>A context of somebody on cook <paramref name="cookId"/>'s public site.</summary>
+    public PreppaDbContext CreateVisitorContext(long cookId)
+    {
+        var tenant = new CookTenant();
+        tenant.SetVisitor(cookId);
+        return CreateContext(tenant);
+    }
+
     /// <summary>A cook context with EF interceptors (fault injection: a write that fails half-way).</summary>
     public PreppaDbContext CreateContext(long cookId, params Microsoft.EntityFrameworkCore.Diagnostics.IInterceptor[] interceptors)
     {

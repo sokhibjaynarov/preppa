@@ -7,7 +7,8 @@ public interface ICookTenant
     long? CookId { get; }
 
     /// <summary>
-    /// Set when a customer acts through the cook's Mini App (their own session); null when the cook acts.
+    /// Set when a customer acts through the cook's Mini App (their own session); null when the cook acts;
+    /// <see cref="CookTenant.VisitorUserId"/> for a visitor of the cook's public site.
     /// </summary>
     long? CustomerUserId { get; }
 }

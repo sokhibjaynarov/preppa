@@ -146,6 +146,10 @@ public sealed class CookIsolationTests(ApiPostgresFixture fixture)
         ["PATCH /api/cook/bot-profile"] = new(Expect.NoVictimData, (c, _) => c.PatchAsync("/api/cook/bot-profile", Body(new { name = "A oshxona" }), Ct)),
         ["GET /api/cook/settings"] = new(Expect.NoVictimData, (c, _) => c.GetAsync("/api/cook/settings", Ct)),
         ["PUT /api/cook/settings"] = new(Expect.NoVictimData, (c, _) => c.PutAsync("/api/cook/settings", Body(new { workDays = new[] { 1 }, language = "uz" }), Ct)),
+        // 21-qadam: the cook's public site. Whose a taken name is, the answer does not say.
+        ["GET /api/cook/site/"] = new(Expect.NoVictimData, (c, _) => c.GetAsync("/api/cook/site", Ct)),
+        ["PUT /api/cook/site/"] = new(Expect.NoVictimData, (c, v) => c.PutAsync("/api/cook/site", Body(new { slug = $"b-{v.World.Cook.CookId}", accent = "blue" }), Ct)),
+        ["GET /api/cook/site/slug"] = new(Expect.NoVictimData, (c, v) => c.GetAsync($"/api/cook/site/slug?value=b-{v.World.Cook.CookId}", Ct)),
         ["PUT /api/cook/photo"] = new(Expect.NoVictimData, (c, _) => c.PutAsync("/api/cook/photo", Photo(), Ct)),
         ["GET /api/cook/start"] = new(Expect.NoVictimData, (c, _) => c.GetAsync("/api/cook/start", Ct)),
         ["GET /api/cook/today"] = new(Expect.NoVictimData, (c, _) => c.GetAsync("/api/cook/today", Ct)),

@@ -91,6 +91,10 @@ public sealed class ApiFactory(
         // Step 12: the cook's reports refresh the stats view on every read here, so a test sees its own orders.
         builder.UseSetting("Reports:RefreshInterval", "00:00:00");
 
+        // 21-qadam: a cook's site is <slug>.preppa.test; nothing is kept, so a test sees its own change (StoreCacheTests keeps).
+        builder.UseSetting("Store:HostSuffix", ".preppa.test");
+        builder.UseSetting("Store:CacheFor", "00:00:00");
+
         // Step 13: courier tests send many unknown tokens in parallel; CourierRateLimitTests sets small limits itself.
         builder.UseSetting("Courier:UnknownTokenPermitsPerMinute", "100000");
 

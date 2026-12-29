@@ -20,6 +20,15 @@ More rules, by area: `src/Infrastructure/Orders/CLAUDE.md` (orders and money: re
 - Endpoints return typed results (`Results<Ok<T>, …>`), never a plain `IResult`: else the contract with the web apps cannot see the answer and `ApiContractTests` fails. An answer that is no JSON goes into `ApiContract.LeftOut` with the reason, a body the endpoint reads itself into `ApiDescription.BodiesReadByHand`. A closed set of words in an answer is an enum. `Microsoft.AspNetCore.OpenApi` stays in `tests/Api.Tests`: the API serves no OpenAPI document.
 - `users.phone` is E.164 (`ck_users_phone_e164`); normalize before storing or matching: `PhoneNumber.TryNormalize` for numbers people type (nine digits without `+`/`00` are Uzbek local), `PhoneNumber.TryNormalizeInternational` for Telegram's `phone_number` (always international, never gets 998).
 
+# Cook sites (21-qadam)
+
+- `<slug>.preppa.uz`, spec `docs/superpowers/specs/2026-12-29-cook-site.md`. `/api/store/*` (`src/Api/Store`) is anonymous: the cook comes only from the request's host (`StoreSites`), never from a path or a body, and the scope is `CookTenant.SetVisitor` (cook's rows, no customer-owned row, no address). Never `SetCook` there.
+- An endpoint under `/api/store` is mapped in `RequireStoreSite()` and reads through `StoreSites.ReadAsync`: kept 15 s (`Store:CacheFor`), one database question per answer however many wait, at most 4 connections for all sites together. The kept answer is everybody's: nothing about one visitor goes into it.
+- Its records are its own (`StoreContracts.cs`), never a customer's: `StorePrivacyTests` lists every public field, `StoreIsolationTests` wants a probe per route. The pickup place, phone and card are never public.
+- What both the Mini App and the site show of menus is read by `PublishedMenus` (`src/Api/Customers`).
+- A site's name is taken or left only through `CookSites.SaveAsync`: it locks the cook, then the names in order. Old names stay the cook's (`cook_site_old_slugs`).
+- `Store:HostSuffix` empty: the server has no sites (the default, also in development).
+
 # Erasing a customer's data
 
 - SPEC "Boshqa qoidalar", `src/Infrastructure/Users/{CustomerEraser,ForgetBlockers,ForgottenCustomers}.cs`: a Telegram customer does it at every cook at once (`GET`/`POST /api/customer/forget`), a cook for a phone customer (`POST /api/cook/customers/{id}/forget`). Each profile moves to a new nameless `users` row with `deleted_at`, so every sum stays; the person's own row is blanked unless they own a cook, are an admin or are taking a cook over.

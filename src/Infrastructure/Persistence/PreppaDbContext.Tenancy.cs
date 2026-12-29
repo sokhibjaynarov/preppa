@@ -97,11 +97,11 @@ public sealed partial class PreppaDbContext
             profile => CurrentCustomerUserId == null || profile.UserId == CurrentCustomerUserId);
 
         // Shared addresses stay visible (which of them a customer may use is the endpoint's job: the signed group ref
-        // or their default); a personal address only to the customer it belongs to.
+        // or their default); a personal address only to the customer it belongs to. A visitor of the public site sees none.
         modelBuilder.Entity<Address>().HasQueryFilter(
             CustomerFilter.Name,
             address => CurrentCustomerUserId == null
-                || address.Kind == AddressKind.Shared
+                || (address.Kind == AddressKind.Shared && !IsVisitor)
                 || CookCustomers.Any(profile => profile.Id == address.CookCustomerId && profile.UserId == CurrentCustomerUserId));
 
         modelBuilder.Entity<Order>().HasQueryFilter(
