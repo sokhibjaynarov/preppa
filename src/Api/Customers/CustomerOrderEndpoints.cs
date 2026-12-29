@@ -6,6 +6,7 @@ using Preppa.Api.Addresses;
 using Preppa.Api.Auth;
 using Preppa.Api.Cooks;
 using Preppa.Api.Deadlines;
+using Preppa.Api.Store;
 using Preppa.Api.Telegram;
 using Preppa.Api.Telegram.Outbox;
 using Preppa.Api.Telegram.Platform;
@@ -81,6 +82,7 @@ public static class CustomerOrderEndpoints
                 AllowedSharedAddressIds = await CustomerAddressView.GroupSharedIdsAsync(db, groupRefs, request.Group, cancellationToken),
                 Pickup = pickup,
                 Expected = request.Expected,
+                Source = await StoreCarts.SourceAsync(db, request.WebCart, id, cancellationToken),
             },
             cancellationToken,
             beforeCommit: async (order, placed, ct) =>

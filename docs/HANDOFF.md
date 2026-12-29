@@ -92,8 +92,9 @@ Setlar, chek, ingliz tili, yetkazish shartlari, bonuslar, menyu qoidasi va landi
 - 0-PR sinovi: `*.preppa.uz` bitta tunnel hostname'i bilan ishlaydi, havola rasmi WebP'da chiqadi, iPhone'da Instagram (story, Direct) → Telegram ochiladi. **Android va profil havolasi sinalmagan**: 2-PR'dan oldin. Sinov sahifasi egasining kompyuterida `~/preppa-sinov`da ishlab turibdi; tugagach konteynerlar, `preppa-sinov` tunnel'i va `*`, `aniq` DNS yozuvlari o'chiriladi (reja, 6-bo'lim).
 - 1-PR: API (`/api/store`, `/api/cook/site`), merge qilindi (#79).
 - Telefon sinovi (2026-12-29): `aziza.preppa.uz` egasining kompyuterida, soxta oshpaz bilan (`~/preppa-sinov/yangi`, tunnel `preppa-sinov`). Sinov tugagach stack, tunnel va `*` hamda `aniq` DNS yozuvlari olib tashlanadi.
-- 2-PR, merge qilindi (#80): sahifa (`StorePage`, `web/miniapp/src/store`), Caddy bloki, compose. Tugma hozircha shu kun menyusini botda ochadi. Production'da sayt yo'q, `STORE_HOSTS` va `STORE_HOST_SUFFIX` qo'yilmaguncha (DEPLOY.md 6.3). Sayt yoqadigan ekran 4-PR'da: test serverda ungacha API yoki SQL bilan yoqiladi.
-- Keyin: 3-PR savat va bot, 4-PR "Saytim" ekrani va admin.
+- 2-PR, merge qilindi (#80): sahifa (`StorePage`, `web/miniapp/src/store`), Caddy bloki, compose. Production'da sayt yo'q, `STORE_HOSTS` va `STORE_HOST_SUFFIX` qo'yilmaguncha (DEPLOY.md 6.3). Sayt yoqadigan ekran 4-PR'da: test serverda ungacha API yoki SQL bilan yoqiladi.
+- 3-PR, branch `step-21-cook-site-cart`: saytda savat (`/savat`), `web_carts`, `cook_site_days`, `orders.source` (`WebCarts` migratsiyasi), bot `/start w_<token>`, Mini App `WebCartScreen`, oshpazda "Saytdan" belgisi. **Haqiqiy bot bilan sinalmagan**: buning uchun test server kerak.
+- Keyin: 4-PR "Saytim" ekrani, admin, ko'rsatkichlar.
 
 1. Test serverni tiklash (`docs/DEPLOY-TEST.md`) va egasining sinovi (yuqorida, "Audit relizi").
 2. Reliz (`staging` → `master`), "Deploy production", DEPLOY.md 11.

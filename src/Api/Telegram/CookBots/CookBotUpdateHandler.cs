@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
+using Preppa.Api.Store;
 using Preppa.Api.Telegram.Outbox;
 using Preppa.Api.Telegram.Platform;
 using Preppa.Domain.Users;
@@ -124,7 +125,7 @@ public sealed class CookBotUpdateHandler(
         var (command, payload) = PlatformUpdateHandler.ParseCommand(text);
         switch (command)
         {
-            case "/start" when isCook && payload is ("" or CookMessenger.StartPayload):
+            case "/start" when isCook && (payload is ("" or CookMessenger.StartPayload) || payload.StartsWith(StoreCarts.PayloadPrefix, StringComparison.Ordinal)):
                 await ReplyAsync(bot, from, "bot.cook_welcome", "bot.cook_panel_button", links.For(bot.BotId), cancellationToken);
                 break;
 
@@ -136,6 +137,10 @@ public sealed class CookBotUpdateHandler(
                         : cookNotifications.CurrentSummaryAsync(bot.CookId, chat, cancellationToken));
                 }
 
+                break;
+
+            case "/start" when await WebCartAsync(bot, payload, cancellationToken) is { } cart:
+                await ReplyAsync(bot, from, "bot.web_cart", "bot.web_cart_button", links.For(bot.BotId, webCart: cart), cancellationToken);
                 break;
 
             case "/start":
@@ -166,6 +171,22 @@ public sealed class CookBotUpdateHandler(
                 logger.LogDebug("Bot {BotId} message from {TelegramId} ignored: not a command.", bot.BotId, from.Id);
                 break;
         }
+    }
+
+    /// <summary>The token of <c>w_&lt;token&gt;</c> when it is a live cart of this bot's cook; else null: an ordinary start.</summary>
+    private async Task<string?> WebCartAsync(WebhookBot bot, string payload, CancellationToken cancellationToken)
+    {
+        if (!payload.StartsWith(StoreCarts.PayloadPrefix, StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        var token = payload[StoreCarts.PayloadPrefix.Length..];
+        var now = time.GetUtcNow();
+        return await db.WebCarts.IgnoreQueryFilters([TenantFilter.Name])
+            .AnyAsync(cart => cart.CookId == bot.CookId && cart.Token == token && cart.ExpiresAt > now, cancellationToken)
+                ? token
+                : null;
     }
 
     /// <summary>

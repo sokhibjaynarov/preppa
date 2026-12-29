@@ -41,7 +41,7 @@ describe('customer order', () => {
     expect(await screen.findByText('Buyurtmangiz qabul qilindi')).toBeInTheDocument()
     const body = calls.find((call) => call.method === 'POST')!.body as Body
     expect(body).toEqual({
-      clientRequestId: expect.any(String), items: [{ menuItemId: 11, qty: 2 }], paymentMethod: 'card', comment: 'Piyozsiz', addressId: 3, group: null,
+      clientRequestId: expect.any(String), items: [{ menuItemId: 11, qty: 2 }], paymentMethod: 'card', comment: 'Piyozsiz', addressId: 3, group: null, webCart: null,
       fulfillment: 'delivery', expected: { total: 65000, customerPaysDriver: false },
     })
     const steps = screen.getByRole('list', { name: 'Buyurtma holati' })

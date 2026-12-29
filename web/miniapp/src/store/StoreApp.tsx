@@ -5,7 +5,10 @@ import type { ReactNode } from 'react'
 import type * as Api from '../api/contract.generated.ts'
 import { ApiError } from '../api/client.ts'
 import type { Language } from '../i18n/index.ts'
+import { forgetOtherDays } from './cart.ts'
+import { CartPage } from './CartPage.tsx'
 import { DishPage, MissingPage } from './DishPage.tsx'
+import { countVisit } from './events.ts'
 import { HomePage } from './HomePage.tsx'
 import { chooseLanguage } from './language.ts'
 import { LoadFailed } from './parts.tsx'
@@ -24,12 +27,15 @@ function Page({ store, path, onLanguage }: { store: Api.StoreResponse; path: str
   useEffect(() => {
     document.title = title
   }, [title])
+  useEffect(() => countVisit(store.today), [store.today])
+  useEffect(() => forgetOtherDays(store.days), [store.days])
   useLayoutEffect(() => {
     // In braces: new browsers answer scrollTo with a promise, and React would take it for this effect's clean-up.
     window.scrollTo(0, keptScroll())
   }, [path])
 
   if (route.name === 'dish') return <DishPage key={route.id} store={store} id={route.id} />
+  if (route.name === 'cart') return <CartPage store={store} />
   return route.name === 'home' ? <HomePage store={store} onLanguage={onLanguage} /> : <MissingPage store={store} />
 }
 

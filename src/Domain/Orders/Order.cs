@@ -62,5 +62,8 @@ public sealed class Order : ICookOwned
     /// <summary>Idempotency key: a repeated submit returns the same order.</summary>
     public Guid ClientRequestId { get; set; }
 
+    /// <summary>Null: nothing special, or placed by a release that did not know it.</summary>
+    public OrderSource? Source { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
 }

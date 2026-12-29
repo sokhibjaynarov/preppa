@@ -23,6 +23,8 @@ export type Cart = {
   addressId: number | null
   /** Step 19: the customer picks the order up (no address); null: not chosen yet (delivery). */
   pickup?: boolean | null
+  /** The token of the site's cart it came from: the order says so. */
+  webCart?: string | null
 }
 
 export const emptyCart: Cart = { lines: {}, comment: '', paymentMethod: 'cash', clientRequestId: null, editingOrderId: null, original: {}, addressId: null, pickup: null }

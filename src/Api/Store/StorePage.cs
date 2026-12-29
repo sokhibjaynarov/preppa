@@ -23,6 +23,9 @@ public static class StorePage
 {
     public const string Prefix = "/store-page";
 
+    /// <summary>The visitor's cart: only their browser knows what is in it, so its head is the home page's.</summary>
+    private const string CartPath = "/savat";
+
     private static readonly string[] Methods = ["GET", "HEAD"];
 
     public static void MapStorePage(this IEndpointRouteBuilder endpoints) =>
@@ -53,7 +56,7 @@ public static class StorePage
 
             var store = await StoreEndpoints.ReadHomeAsync(sites, site, cancellationToken);
             var home = options.Value.UrlOf(site.Slug)!;
-            if (path == "/")
+            if (path is "/" or CartPath)
             {
                 return Html(StorePageHtml.Page(StorePageHtml.Home(store, home, language), language, found: true), StatusCodes.Status200OK);
             }

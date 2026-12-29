@@ -224,6 +224,7 @@ export function OrdersScreen({ menuId }: { menuId?: number }) {
                             <StatusPill tone={statusTone[order.status]}>{t(`order_${order.status}`)}</StatusPill>
                             {order.fulfillment === 'pickup' && <StatusPill tone="accent">{t('orderPickup')}</StatusPill>}
                             {order.fulfillment === 'taxi' && <StatusPill tone="warning">{t('orderTaxi')}</StatusPill>}
+                            {order.source === 'site' && <StatusPill tone="accent">{t('orderFromSite')}</StatusPill>}
                             {/* After the close a paid order already says "To'langan" below. */}
                             {order.receipt && !(closed && order.receipt === 'confirmed') && <StatusPill tone={receiptTone[order.receipt]}>{t(`receiptStatus_${order.receipt}`)}</StatusPill>}
                           </span>

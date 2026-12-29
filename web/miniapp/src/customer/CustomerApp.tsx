@@ -18,6 +18,7 @@ import { useMe } from './queries.ts'
 import { CustomerNavigationContext, CustomerSessionContext, customerTabOf, customerTabs, useCustomerSession } from './routes.ts'
 import type { CustomerNavigation, CustomerRoute, CustomerSession, CustomerTab } from './routes.ts'
 import { MenuScreen } from './screens/MenuScreen.tsx'
+import { WebCartScreen } from './screens/WebCartScreen.tsx'
 
 // The menu is the first paint; the rest loads when opened.
 const AllDishesScreen = lazy(() => import('./screens/AllDishesScreen.tsx').then((module) => ({ default: module.AllDishesScreen })))
@@ -35,7 +36,9 @@ const tabIcons: Record<CustomerTab, IconName> = { menu: 'dish', orders: 'receipt
 function screenFor(route: CustomerRoute) {
   switch (route.name) {
     case 'menu':
-      return <MenuScreen menuId={route.menuId ?? null} editOrderId={route.editOrderId} notice={route.notice} notRepeated={route.notRepeated} />
+      return <MenuScreen menuId={route.menuId ?? null} editOrderId={route.editOrderId} notice={route.notice} notRepeated={route.notRepeated} webCart={route.webCart} />
+    case 'web-cart':
+      return <WebCartScreen token={route.token} />
     case 'onboarding':
       return <OnboardingScreen menuId={route.menuId} />
     case 'dishes':
@@ -97,7 +100,9 @@ export function CustomerApp({ api, launch, botId, preview = false, onExitPreview
       ? [{ name: 'orders' }]
       : launch.page === 'location'
         ? [{ name: 'profile' }, { name: 'address-form', id: peekDraft('customer')?.addressId ?? undefined }]
-        : [{ name: 'menu', menuId: launch.menuId }],
+        : launch.webCart && !preview
+          ? [{ name: 'web-cart', token: launch.webCart }]
+          : [{ name: 'menu', menuId: launch.menuId }],
   )
   const [language, setLanguageState] = useState<Language>(() => currentLanguage())
   const carts = useCartStore(botId)
@@ -120,6 +125,7 @@ export function CustomerApp({ api, launch, botId, preview = false, onExitPreview
     () => ({
       api,
       launch,
+      botId,
       preview,
       carts,
       changeLanguage: (next) => {
@@ -128,7 +134,7 @@ export function CustomerApp({ api, launch, botId, preview = false, onExitPreview
       },
       onForgotten,
     }),
-    [api, launch, preview, carts, onForgotten],
+    [api, launch, botId, preview, carts, onForgotten],
   )
 
   useEffect(() => {

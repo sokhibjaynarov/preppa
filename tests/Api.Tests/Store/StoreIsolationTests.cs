@@ -13,6 +13,9 @@ public sealed class StoreIsolationTests(ApiPostgresFixture fixture)
 {
     private const string Sentinel = "sentinel-cook-b";
 
+    /// <summary>The routes that write; B's menu in a cart is <see cref="StoreCartTests.ACartThatCannotBe_IsRefused"/>.</summary>
+    private static readonly string[] Writes = ["POST /api/store/carts", "POST /api/store/events"];
+
     /// <summary>The path after <c>/api/store</c>, and whether it names a row of B (then 404).</summary>
     private static readonly Dictionary<string, (Func<CookIsolationTests.Victim, string> Path, bool NamesARow)> Probes = new()
     {
@@ -28,7 +31,7 @@ public sealed class StoreIsolationTests(ApiPostgresFixture fixture)
             .Where(endpoint => endpoint.RoutePattern.RawText?.StartsWith("/api/store", StringComparison.Ordinal) == true)
             .SelectMany(endpoint => endpoint.Metadata.GetRequiredMetadata<HttpMethodMetadata>().HttpMethods.Select(method => $"{method} {endpoint.RoutePattern.RawText}"));
 
-        Assert.Equal(Probes.Keys.Order(StringComparer.Ordinal), mapped.Order(StringComparer.Ordinal));
+        Assert.Equal(Probes.Keys.Concat(Writes).Order(StringComparer.Ordinal), mapped.Order(StringComparer.Ordinal));
     }
 
     [Fact]

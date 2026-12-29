@@ -246,6 +246,17 @@ describe('order card: pickup and taxi', () => {
     expect(await within(row).findByText('Yetkazildi')).toBeInTheDocument()
   })
 
+  it('"Saytdan" on an order whose cart came from the public site, and only there', async () => {
+    const { api } = fakeApi({
+      'GET /api/cook/today': today({ menu: menu({ status: 'closed' }) }),
+      'GET /api/cook/menus/5/orders': { orders: [{ ...base, source: 'site' }, { ...base, id: 32, customerName: 'Aziz', source: null }], dishes: [], addresses: [] },
+    })
+    renderCook(api, { name: 'orders' })
+
+    expect(within((await screen.findByText('Dilnoza')).closest('li')!).getByText('Saytdan')).toBeInTheDocument()
+    expect(within(screen.getByText('Aziz').closest('li')!).queryByText('Saytdan')).not.toBeInTheDocument()
+  })
+
   it('taxi: the badge says who pays the driver; only "Berildi"', async () => {
     const taxi: Order = { ...base, id: 32, customerName: 'Aziz', fulfillment: 'taxi', customerPaysDriver: true, addressId: 30, addressName: 'Uy' }
     const free: Order = { ...taxi, id: 33, customerName: 'Bobur', customerPaysDriver: false }

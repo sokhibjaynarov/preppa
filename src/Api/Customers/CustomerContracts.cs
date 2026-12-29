@@ -194,9 +194,10 @@ public sealed record CustomerMenuResponse(
 /// <param name="Group">The signed group ref the Mini App was opened with: its shared addresses may be chosen.</param>
 /// <param name="Fulfillment"><c>pickup</c>: no address, no fee (19-qadam); otherwise delivered by the cook's terms (taxi included).</param>
 /// <param name="Expected">What the cart showed; another cost now is 409 <c>cost_changed</c> with <c>cost</c>. Null: not checked.</param>
+/// <param name="WebCart">The token of the site's cart this order began as: only marks where it came from.</param>
 public sealed record CustomerPlaceOrderRequest(
     Guid ClientRequestId, List<OrderLineRequest>? Items, OrderPaymentMethod PaymentMethod, string? Comment, long? AddressId = null, string? Group = null,
-    OrderFulfillment? Fulfillment = null, OrderCost? Expected = null);
+    OrderFulfillment? Fulfillment = null, OrderCost? Expected = null, string? WebCart = null);
 
 /// <param name="AddressId">Null: the order keeps its address (and its copy); from pickup back to delivery, the profile's default.</param>
 /// <param name="Fulfillment">Null: unchanged; <c>pickup</c> or <c>delivery</c> to switch.</param>

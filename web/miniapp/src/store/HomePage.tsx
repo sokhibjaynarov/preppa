@@ -11,18 +11,14 @@ import { buttonClass, isGone } from '../ui/helpers.ts'
 import { useScreenHeading } from '../ui/focus.ts'
 import { menuDayLabel } from '../ui/menuDay.ts'
 import { AllDishes, MenuList } from './MenuList.tsx'
-import { LoadFailed, Message, OrderBar, TelegramHelp } from './parts.tsx'
+import { DayBar } from './DayBar.tsx'
+import { LoadFailed, Message, TelegramHelp } from './parts.tsx'
 import { useDishes, useMenu } from './queries.ts'
+import { askedDay, dayPath } from './routes.ts'
 import { s } from './texts.ts'
 import { deadlineText } from './words.ts'
 
-const DAY = 'day'
-
-/** The day of the address (`?day=2026-12-30`), so a day can be sent to somebody and stays after a dish was looked at. */
-function startDay(days: Api.StoreDay[]): number | null {
-  const asked = new URLSearchParams(window.location.search).get(DAY)
-  return (days.find((day) => day.date === asked) ?? days.find((day) => day.acceptingOrders) ?? days[0])?.id ?? null
-}
+const startDay = (days: Api.StoreDay[]): number | null => (askedDay(days) ?? days.find((day) => day.acceptingOrders) ?? days[0])?.id ?? null
 
 export function LanguageSelect({ onChange }: { onChange: (language: Language) => void }) {
   return (
@@ -112,7 +108,7 @@ function Day({ store, day, onPick }: { store: Api.StoreResponse; day: Api.StoreD
           <BonusBanner names={commonBonuses(shown.items)} />
         </div>
       )}
-      {shown ? <MenuList menu={shown} /> : isGone(menu.error) ? <Message title={t('custMenuGone')} /> : menu.error ? <LoadFailed error={menu.error} onRetry={() => void menu.refetch()} /> : <p className="py-8 text-tg-hint">{t('loading')}</p>}
+      {shown ? <MenuList menu={shown} ordering={day.orderUrl !== null && day.acceptingOrders} /> : isGone(menu.error) ? <Message title={t('custMenuGone')} /> : menu.error ? <LoadFailed error={menu.error} onRetry={() => void menu.refetch()} /> : <p className="py-8 text-tg-hint">{t('loading')}</p>}
     </section>
   )
 }
@@ -124,7 +120,7 @@ export function HomePage({ store, onLanguage }: { store: Api.StoreResponse; onLa
 
   const pick = (next: Api.StoreDay) => {
     setPicked(next.id)
-    window.history.replaceState(window.history.state, '', `?${DAY}=${next.date}`)
+    window.history.replaceState(window.history.state, '', dayPath(next))
   }
 
   return (
@@ -150,7 +146,7 @@ export function HomePage({ store, onLanguage }: { store: Api.StoreResponse; onLa
           </div>
         )}
       </main>
-      {day?.orderUrl && <OrderBar url={day.orderUrl} />}
+      {day && <DayBar day={day} />}
     </>
   )
 }

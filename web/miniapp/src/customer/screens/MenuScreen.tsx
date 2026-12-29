@@ -19,7 +19,9 @@ import { useNow } from '../../ui/useNow.ts'
 import { cartFromOrder, cartLines, cartSubtotal, maxQty } from '../cart.ts'
 import type { Cart } from '../cart.ts'
 import { customerKeys, useCustomerMenu, useCustomerOrder, useMe, useMenuDays } from '../queries.ts'
-import { useCustomerNavigation, useCustomerSession } from '../routes.ts'
+import { orderStep, useCustomerNavigation, useCustomerSession } from '../routes.ts'
+import type { WebCartNote } from '../routes.ts'
+import { webCartNotice } from '../webCart.ts'
 import { DishCard } from '../DishCard.tsx'
 import { SetCard } from '../SetCard.tsx'
 import { summaryLines } from '../../delivery/terms.ts'
@@ -35,6 +37,8 @@ type MenuBodyProps = {
   alreadyOrdered: boolean
   /** What "Takrorlash" could not put in the cart. */
   notRepeated?: string
+  /** What became of the cart filled on the cook's site. */
+  webCart?: WebCartNote
   /** The way out of a closed menu: the button to a day still taking orders. */
   wayOut?: ReactNode
 }
@@ -50,7 +54,7 @@ function useMenuOrder(menu: CustomerMenu, editOrderId?: number) {
   return order?.status === 'cancelled' ? { orderId: null, order: undefined } : { orderId: id ?? null, order }
 }
 
-function MenuBody({ menu, me, editOrderId, alreadyOrdered, notRepeated, wayOut }: MenuBodyProps) {
+function MenuBody({ menu, me, editOrderId, alreadyOrdered, notRepeated, webCart, wayOut }: MenuBodyProps) {
   const { carts, preview } = useCustomerSession()
   const navigation = useCustomerNavigation()
   const now = useNow()
@@ -70,7 +74,7 @@ function MenuBody({ menu, me, editOrderId, alreadyOrdered, notRepeated, wayOut }
   const readOnly = preview || !menu.acceptingOrders || orderLocked
   // "You can change it" goes away with the deadline, and is never said about an order whose receipt was accepted.
   const changeable = menu.acceptingOrders && order?.editable === true
-  const notice = alreadyOrdered ? (changeable ? t('custCode_already_ordered') : null) : notRepeated ? t('custRepeatPartial', { items: notRepeated }) : null
+  const notice = alreadyOrdered ? (changeable ? t('custCode_already_ordered') : null) : notRepeated ? t('custRepeatPartial', { items: notRepeated }) : webCart ? webCartNotice(webCart) : null
   const editing = cart.editingOrderId !== null
   const subtotal = cartSubtotal(cart, menu)
   const hasLines = cartLines(cart, menu).length > 0
@@ -81,12 +85,7 @@ function MenuBody({ menu, me, editOrderId, alreadyOrdered, notRepeated, wayOut }
     carts.set(menu.id, { ...cart, lines })
   }
 
-  const next = () => {
-    const profile = me?.profile
-    // Step 19: a customer without an address who picks up (the cook offers pickup) goes straight to the cart.
-    const pickupOnly = profile && !profile.address && me?.cook.delivery?.pickup && cart.pickup === true
-    navigation.push(profile?.address || pickupOnly ? { name: 'cart', menuId: menu.id } : { name: 'onboarding', menuId: menu.id })
-  }
+  const next = () => navigation.push(orderStep(menu.id, me, cart))
 
   const showButton = !readOnly && hasLines && (!orderId || cart.editingOrderId === orderId)
   const label = editing ? t('custEditButton', { sum: money(subtotal) }) : t('custOrderButton', { sum: money(subtotal) })
@@ -219,7 +218,7 @@ function menuTitle(day: string, today: string): string {
   return t('custMenuOtherDay', { date: formatPeriod('day', day, day) })
 }
 
-type MenuScreenProps = { menuId: number | null; editOrderId?: number; notice?: 'already_ordered'; notRepeated?: string }
+type MenuScreenProps = { menuId: number | null; editOrderId?: number; notice?: 'already_ordered'; notRepeated?: string; webCart?: WebCartNote }
 
 /** "Ertangi menyuga o'tish": out of a closed or missing menu, to a day still taking orders. */
 function OpenDayButton({ day, today }: { day: CustomerMenuDay; today: string }) {
@@ -270,7 +269,7 @@ function NoMenu({ title, wayOut }: { title: string; wayOut?: ReactNode }) {
  * takes orders, else the first day that does, else today's (also without the day list). An old button's menu is shown
  * too, closed, with its own chip and the way to an open day.
  */
-export function MenuScreen({ menuId, editOrderId, notice, notRepeated }: MenuScreenProps) {
+export function MenuScreen({ menuId, editOrderId, notice, notRepeated, webCart }: MenuScreenProps) {
   const { launch } = useCustomerSession()
   const navigation = useCustomerNavigation()
   const days = useMenuDays()
@@ -288,8 +287,8 @@ export function MenuScreen({ menuId, editOrderId, notice, notRepeated }: MenuScr
   // offers the next day instead of turning into another day's menu under the customer's hands.
   const settled = menuId === null && !days.isFetching
   useEffect(() => {
-    if (settled && standardId !== null) navigation.replace({ name: 'menu', menuId: standardId })
-  }, [settled, standardId, navigation])
+    if (settled && standardId !== null) navigation.replace({ name: 'menu', menuId: standardId, webCart })
+  }, [settled, standardId, navigation, webCart])
 
   // No day yet: wait for the list (a launch menu id needs none, and may be an older day's post); no list: today's menu.
   const waiting = selectedId === null && days.isPending
@@ -335,6 +334,7 @@ export function MenuScreen({ menuId, editOrderId, notice, notRepeated }: MenuScr
           editOrderId={editOrderId}
           alreadyOrdered={notice === 'already_ordered'}
           notRepeated={notRepeated}
+          webCart={webCart}
           wayOut={wayOut}
         />
       )}

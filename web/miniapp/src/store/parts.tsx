@@ -1,25 +1,55 @@
 import { useState } from 'react'
-import type { ReactNode } from 'react'
+import type { MouseEventHandler, ReactNode } from 'react'
 import type * as Api from '../api/contract.generated.ts'
 import { ApiError, NetworkError, refusedWith } from '../api/client.ts'
 import { t } from '../i18n/index.ts'
+import { AddToCart } from '../ui/AddToCart.tsx'
+import { Icon } from '../ui/Icon.tsx'
 import { copyText } from '../ui/copy.ts'
 import { buttonClass } from '../ui/helpers.ts'
+import { maxOf, setQty } from './cart.ts'
+import type { SiteCart } from './cart.ts'
+import { follow } from './routes.ts'
 import { s } from './texts.ts'
 import { sum } from './words.ts'
 
-/** Full width, in the cook's color, always in reach of the thumb. A plain link: Instagram opens the app only from one. */
-export function OrderBar({ url }: { url: string }) {
+/** The way back to the menu, under the cook's name. */
+export function BackBar({ name, to = '/' }: { name: string; to?: string }) {
+  return (
+    <header className="store-head py-2">
+      <p>
+        <a href={to} onClick={follow} className="inline-flex min-h-11 items-center gap-2 font-bold">
+          <Icon name="chevron" size={20} className="rotate-180" />
+          {name}
+        </a>
+      </p>
+    </header>
+  )
+}
+
+/** "Qo'shish" and then how many, for a row of an open menu. */
+export function OrderItem({ menuId, item, cart }: { menuId: number; item: Api.StoreMenuItem; cart: SiteCart | undefined }) {
+  const max = maxOf(item)
+  return <AddToCart name={item.name} qty={Math.min(cart?.lines[item.id] ?? 0, max)} max={max} onChange={(qty) => setQty(menuId, item.id, qty)} />
+}
+
+/**
+ * Full width, in the cook's color, always in reach of the thumb. A plain link: Instagram opens the app only from one.
+ * `url` null: the cart is on its way to the server.
+ */
+export function OrderBar({ url, label, onClick }: { url: string | null; label: string; onClick?: MouseEventHandler<HTMLAnchorElement> }) {
+  const look = 'mx-auto grid min-h-13 max-w-120 place-items-center rounded-control bg-tg-button px-4 py-2 text-center text-lg font-bold text-tg-button-text wrap-normal'
   return (
     <>
       <div className="h-24" aria-hidden="true" />
       <div className="fixed inset-x-0 bottom-0 z-10 border-t border-tg-line bg-tg-bg px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
-        <a
-          href={url}
-          className="mx-auto grid min-h-13 max-w-120 place-items-center rounded-control bg-tg-button px-4 py-2 text-center text-lg font-bold text-tg-button-text wrap-normal"
-        >
-          {s('order')}
-        </a>
+        {url === null ? (
+          <p className={look}>{s('cartSaving')}</p>
+        ) : (
+          <a href={url} className={look} onClick={onClick}>
+            {label}
+          </a>
+        )}
       </div>
     </>
   )

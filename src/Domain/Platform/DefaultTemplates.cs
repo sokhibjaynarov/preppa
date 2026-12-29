@@ -224,6 +224,14 @@ public static class DefaultTemplates
             "Preppa: sinov davringiz {date} kuni tugaydi. Undan keyin oylik to'lov boshlanadi.",
             "Preppa: ваш пробный период заканчивается {date}. После него начнётся ежемесячная оплата.",
             "Preppa: your trial ends on {date}. After that the monthly fee starts."),
+        ["bot.web_cart"] = new(
+            "{name}: savatingiz tayyor. Buyurtmani yakunlash uchun tugmani bosing.",
+            "{name}: ваша корзина готова. Нажмите кнопку, чтобы оформить заказ.",
+            "{name}: your cart is ready. Tap the button to finish your order."),
+        ["bot.web_cart_button"] = new(
+            "Savatni ochish",
+            "Открыть корзину",
+            "Open the cart"),
         ["cmd.help"] = new(
             "Yordam",
             "Помощь",

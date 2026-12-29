@@ -43,7 +43,11 @@ public sealed class StoreCache(IServiceScopeFactory scopes, IOptions<StoreOption
         _connections.Dispose();
     }
 
-    private async Task<object?> LoadAsync<T>(string key, Func<IServiceProvider, CancellationToken, Task<T>> load)
+    /// <summary>
+    /// Work that is not kept (a visitor's cart, a count), within the same connections. It is not cancelled with the request:
+    /// a phone that has gone to Telegram closes it. Throws <see cref="TimeoutException"/> when it takes too long.
+    /// </summary>
+    public async Task<T> RunAsync<T>(Func<IServiceProvider, CancellationToken, Task<T>> work)
     {
         using var patience = new CancellationTokenSource(Patience);
         try
@@ -52,13 +56,7 @@ public sealed class StoreCache(IServiceScopeFactory scopes, IOptions<StoreOption
             try
             {
                 await using var scope = scopes.CreateAsyncScope();
-                var answer = await load(scope.ServiceProvider, patience.Token);
-                if (options.Value.CacheFor > TimeSpan.Zero)
-                {
-                    _answers.Set(key, (object?)answer, new MemoryCacheEntryOptions { Size = 1, AbsoluteExpirationRelativeToNow = options.Value.CacheFor });
-                }
-
-                return answer;
+                return await work(scope.ServiceProvider, patience.Token);
             }
             finally
             {
@@ -68,6 +66,20 @@ public sealed class StoreCache(IServiceScopeFactory scopes, IOptions<StoreOption
         catch (OperationCanceledException) when (patience.IsCancellationRequested)
         {
             throw new TimeoutException("The database did not answer a public site in time.");
+        }
+    }
+
+    private async Task<object?> LoadAsync<T>(string key, Func<IServiceProvider, CancellationToken, Task<T>> load)
+    {
+        try
+        {
+            var answer = await RunAsync(load);
+            if (options.Value.CacheFor > TimeSpan.Zero)
+            {
+                _answers.Set(key, (object?)answer, new MemoryCacheEntryOptions { Size = 1, AbsoluteExpirationRelativeToNow = options.Value.CacheFor });
+            }
+
+            return answer;
         }
         finally
         {

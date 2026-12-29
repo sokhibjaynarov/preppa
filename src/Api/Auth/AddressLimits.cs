@@ -39,9 +39,15 @@ public sealed class AddressLimitOptions
     /// <summary>All reads of the cooks' public sites together; many phones of one mobile operator share an address.</summary>
     public int Store { get; set; } = 600;
 
+    /// <summary>Saved carts of the sites: each change of one, brought together for half a second.</summary>
+    public int StoreCarts { get; set; } = 60;
+
+    /// <summary>What the sites count: a visit, a cart taken to Telegram.</summary>
+    public int StoreEvents { get; set; } = 60;
+
     public bool AreValid =>
         MiniAppSignIn > 0 && AdminSignIn > 0 && ImpersonationExchange > 0 && Courier > 0 && InvoicePay > 0 && MapsConfig > 0
-        && ClientErrors > 0 && CspReports > 0 && Store > 0;
+        && ClientErrors > 0 && CspReports > 0 && Store > 0 && StoreCarts > 0 && StoreEvents > 0;
 }
 
 /// <summary>Endpoint metadata: the limit per visitor address of an anonymous endpoint. Endpoints with the same one share it.</summary>
@@ -57,6 +63,8 @@ public sealed class AddressLimit
     public static readonly AddressLimit CspReports = new("csp-reports", options => options.CspReports);
 
     public static readonly AddressLimit Store = new("store", options => options.Store);
+    public static readonly AddressLimit StoreCarts = new("store-carts", options => options.StoreCarts);
+    public static readonly AddressLimit StoreEvents = new("store-events", options => options.StoreEvents);
 
     private AddressLimit(string name, Func<AddressLimitOptions, int> permitsPerMinute)
     {

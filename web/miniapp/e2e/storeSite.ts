@@ -54,9 +54,17 @@ export const menuOf = (day: Api.StoreDay, rows = items): Api.StoreMenuResponse =
   status: day.status, acceptingOrders: day.acceptingOrders, sellMode: 'mixed', items: rows,
 })
 
-export type Site = { store: Api.StoreResponse; items: Api.StoreMenuItem[]; dishes: Api.StoreDish[]; photos?: Record<string, string> }
+export type Site = {
+  store: Api.StoreResponse
+  items: Api.StoreMenuItem[]
+  dishes: Api.StoreDish[]
+  photos?: Record<string, string>
+  /** What the visitor's browser sent. */
+  carts: Api.StoreCartRequest[]
+  events: Api.StoreEventKind[]
+}
 
-export const site = (change: Partial<Api.StoreResponse> = {}, more: Partial<Site> = {}): Site => ({ store: { ...store, ...change }, items, dishes, ...more })
+export const site = (change: Partial<Api.StoreResponse> = {}, more: Partial<Site> = {}): Site => ({ store: { ...store, ...change }, items, dishes, carts: [], events: [], ...more })
 
 /** The page of src/Api/Store/StorePage.cs; StorePageTests holds it to the same names. */
 const html = (shown: Site) => `<!doctype html>
@@ -73,6 +81,15 @@ export async function serveSite(page: Page, shown: Site = site()): Promise<void>
     const menu = /^\/api\/store\/menus\/(\d+)$/.exec(pathname)
     if (pathname === '/api/store') return json(route, shown.store)
     if (pathname === '/api/store/dishes') return json(route, shown.dishes)
+    if (pathname === '/api/store/carts') {
+      const cart = route.request().postDataJSON() as Api.StoreCartRequest
+      shown.carts.push(cart)
+      return json(route, { telegramUrl: `https://t.me/aziza_osh_bot?startapp=w_${cart.clientRequestId.slice(0, 22)}` } satisfies Api.StoreCartResponse)
+    }
+    if (pathname === '/api/store/events') {
+      shown.events.push((route.request().postDataJSON() as Api.StoreEventRequest).kind)
+      return route.fulfill({ status: 204 })
+    }
     if (menu) {
       const day = shown.store.days.find((candidate) => candidate.id === Number(menu[1]))
       return day ? json(route, menuOf(day, shown.items)) : route.fulfill({ status: 404, json: {} })

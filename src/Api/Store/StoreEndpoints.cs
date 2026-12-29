@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Preppa.Api.Auth;
 using Preppa.Api.Cooks;
@@ -15,18 +16,23 @@ namespace Preppa.Api.Store;
 
 /// <summary>
 /// A cook's public site (21-qadam, docs/superpowers/specs/2026-12-29-cook-site.md): the menus, the dishes and the delivery
-/// terms, for anybody, without a sign-in. The order itself is placed in Telegram.
+/// terms, for anybody, without a sign-in. The order itself is placed in Telegram: the site only hands its cart over (<see cref="StoreCarts"/>).
 /// </summary>
 public static class StoreEndpoints
 {
+    /// <summary>Bytes: a cart of 50 lines is about 2 000.</summary>
+    private const int MaxBody = 16 * 1024;
+
     public static IServiceCollection AddStore(this IServiceCollection services)
     {
         services.AddOptions<StoreOptions>()
             .BindConfiguration(StoreOptions.SectionName)
             .Validate(options => options.HasValidHostSuffix, StoreOptions.InvalidHostSuffixMessage)
+            .Validate(options => options.CartsPerMinute > 0, "Store:CartsPerMinute must be above 0.")
             .ValidateOnStart();
         services.AddSingleton<StoreCache>();
         services.AddSingleton<StoreSites>();
+        services.AddSingleton<StoreCartLimiter>();
         return services;
     }
 
@@ -36,6 +42,8 @@ public static class StoreEndpoints
         group.MapGet("", HomeAsync);
         group.MapGet("menus/{id:long}", MenuAsync);
         group.MapGet("dishes", DishesAsync);
+        group.MapPost("carts", SaveCartAsync).LimitByAddress(AddressLimit.StoreCarts).WithMetadata(new RequestSizeLimitAttribute(MaxBody));
+        group.MapPost("events", CountAsync).LimitByAddress(AddressLimit.StoreEvents).WithMetadata(new RequestSizeLimitAttribute(MaxBody));
         endpoints.MapStorePage();
         return endpoints;
     }
@@ -93,8 +101,7 @@ public static class StoreEndpoints
                     cook.DisplayName, cook.PhotoKey, cook.District, site.About, site.Instagram, site.Accent,
                 })
                 .SingleAsync(token);
-            var bot = await db.CookBots.Where(row => row.Status == CookBotStatus.Active)
-                .Select(row => new { row.Username, row.HasMainWebApp }).FirstOrDefaultAsync(token);
+            var bot = await BotAsync(db, token);
             var days = await PublishedMenus.DaysAsync(db, now, token);
             return new StoreResponse(
                 row.DisplayName,
@@ -141,4 +148,58 @@ public static class StoreEndpoints
             async (db, services, token) =>
                 (await PublishedMenus.DishesAsync(db, services.GetRequiredService<ImageUrls>(), token)).Select(StoreDish.Of).ToList(),
             cancellationToken);
+
+    /// <summary>
+    /// Saves the visitor's cart and answers the link that takes it to Telegram. Which of its rows can still be had, the Mini App
+    /// asks the menu when it opens: here only the day is checked.
+    /// </summary>
+    private static async Task<Results<Ok<StoreCartResponse>, NotFound, ProblemHttpResult>> SaveCartAsync(
+        StoreCartRequest request, HttpContext http, StoreSites sites, StoreCartLimiter limiter, TimeProvider time, CancellationToken cancellationToken)
+    {
+        var site = Site(http);
+        if (request.ClientRequestId == Guid.Empty || request.Lines is not { } lines || !WebCart.AreValid(lines))
+        {
+            return CookProblems.BadRequest("invalid_request", $"1–{WebCart.MaxLines} different rows of the menu, 1–{WebCart.MaxQty} of each.");
+        }
+
+        if ((await ReadHomeAsync(sites, site, cancellationToken)).Days.Find(row => row.Id == request.MenuId) is not { } day)
+        {
+            return TypedResults.NotFound();
+        }
+
+        var now = time.GetUtcNow();
+        if (day.OrderUrl is null || now >= day.DeadlineAt || await ReadBotAsync(sites, site, cancellationToken) is not { } bot)
+        {
+            return CookProblems.Conflict("menu_not_open", "The menu is not taking orders.");
+        }
+
+        if (!limiter.TryTake(site.CookId))
+        {
+            return RateLimits.TooManyRequests();
+        }
+
+        var token = await sites.WriteAsync(
+            site, (db, timeout) => StoreCarts.SaveAsync(db, site.CookId, day.Id, lines, request.ClientRequestId, now, timeout));
+        return TypedResults.Ok(new StoreCartResponse(MenuPostRenderer.StartUrl(bot.Username, bot.HasMainWebApp, StoreCarts.PayloadPrefix + token)));
+    }
+
+    private static Task<StoreBot?> ReadBotAsync(StoreSites sites, StoreSite site, CancellationToken cancellationToken) =>
+        sites.ReadAsync(site, "bot", (db, _, token) => BotAsync(db, token), cancellationToken);
+
+    private static Task<StoreBot?> BotAsync(PreppaDbContext db, CancellationToken cancellationToken) =>
+        db.CookBots.Where(row => row.Status == CookBotStatus.Active)
+            .Select(row => new StoreBot(row.Username, row.HasMainWebApp)).FirstOrDefaultAsync(cancellationToken);
+
+    private static async Task<NoContent> CountAsync(StoreEventRequest request, HttpContext http, StoreSites sites, TimeProvider time)
+    {
+        var site = Site(http);
+        await sites.WriteAsync(site, async (db, timeout) =>
+        {
+            await StoreCarts.CountAsync(db, site.CookId, time.GetUtcNow(), request.Kind == StoreEventKind.Visit ? StoreCount.Visit : StoreCount.Cart, timeout);
+            return true;
+        });
+        return TypedResults.NoContent();
+    }
+
+    private sealed record StoreBot(string Username, bool? HasMainWebApp);
 }

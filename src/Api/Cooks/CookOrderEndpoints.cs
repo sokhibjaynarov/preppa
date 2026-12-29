@@ -82,7 +82,8 @@ public sealed record CookOrderDetail(
     bool CustomerPaysDriver = false,
     DateTimeOffset? ReadyAt = null,
     bool CanChange = false,
-    string? Version = null);
+    string? Version = null,
+    OrderSource? Source = null);
 
 /// <summary>A card receipt as the cook reviews it (step 16).</summary>
 /// <param name="CardChanged">The cook's card changed since the receipt was sent (it shows the card it was sent to).</param>
@@ -562,7 +563,8 @@ public static class CookOrderEndpoints
                     row.order.CustomerPaysDriver,
                     row.order.ReadyAt,
                     !row.IsForgotten && OrderChangeRules.CookCanChange(row.order.Status, row.menu, now),
-                    OrderVersion.Of(row.order, itemsByOrder[row.order.Id].Select(item => (item.MenuItemId, item.Qty))));
+                    OrderVersion.Of(row.order, itemsByOrder[row.order.Id].Select(item => (item.MenuItemId, item.Qty))),
+                    row.order.Source);
             })
             .ToList();
     }

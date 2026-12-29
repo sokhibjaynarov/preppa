@@ -32,6 +32,12 @@ check() {
 get() {
   curl --silent --show-error --insecure --include --resolve "$1$suffix:$port:127.0.0.1" "https://$1$suffix:$port$2" | tr -d '\r'
 }
+# post <path> <json>: status only
+post() {
+  curl --silent --show-error --insecure --output /dev/null --write-out '%{http_code}' --resolve "$slug$suffix:$port:127.0.0.1" \
+    -H 'Content-Type: application/json' --data "$2" "https://$slug$suffix:$port$1"
+}
+is() { if [ "$1" = "$2" ]; then echo yes; else echo "no ($1)"; fi; }
 has() { if grep -qiF -- "$2" <<<"$1"; then echo yes; else echo no; fi; }
 answers() { if head -n 1 <<<"$1" | grep -q " $2"; then echo yes; else echo no; fi; }
 
@@ -43,6 +49,12 @@ check "the dish's page has its name and price" "$(has "$(get "$slug" "/t/$dish")
 check "the script is there" "$(answers "$(get "$slug" /store.js)" 200)"
 check "the styles are there" "$(answers "$(get "$slug" /store.css)" 200)"
 check "the API answers for this cook" "$(has "$(get "$slug" /api/store)" '"accent":"teal"')"
+check "the cart's page opens" "$(answers "$(get "$slug" /savat)" 200)"
+check "a visit is counted" "$(is "$(post /api/store/events '{"kind":"visit"}')" 204)"
+counted=$("$@" <<<"SELECT visits FROM cook_site_days JOIN cook_sites USING (cook_id) WHERE slug = '$slug';" | grep -E '^[0-9]+$' | head -n 1 || true)
+check "and only once" "$(is "$counted" 1)"
+check "a cart for a menu the cook does not have is 404" \
+  "$(is "$(post /api/store/carts '{"menuId":999999999,"lines":[{"menuItemId":1,"qty":1}],"clientRequestId":"7d0c9a52-1f7e-4b56-9d55-0a4c7a3b1e10"}')" 404)"
 check "nothing else of the API is there" "$(answers "$(get "$slug" /api/maps/config)" 404)"
 check "a name nobody has is 404" "$(answers "$(get "nobody-$RANDOM" /)" 404)"
 

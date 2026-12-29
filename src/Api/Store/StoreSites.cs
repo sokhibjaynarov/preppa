@@ -34,6 +34,14 @@ public sealed class StoreSites(StoreCache cache, IOptions<StoreOptions> options)
             },
             cancellationToken);
 
+    /// <summary>A visitor writes: never kept, but within the same few connections as the reads.</summary>
+    public Task<T> WriteAsync<T>(StoreSite site, Func<PreppaDbContext, CancellationToken, Task<T>> write) =>
+        cache.RunAsync((services, token) =>
+        {
+            services.GetRequiredService<CookTenant>().SetVisitor(site.CookId);
+            return write(services.GetRequiredService<PreppaDbContext>(), token);
+        });
+
     /// <summary>
     /// The address of the site that had this host's name before its cook chose another one; null: there is none, or it is off.
     /// </summary>

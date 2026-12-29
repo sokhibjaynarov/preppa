@@ -417,7 +417,7 @@ A variantda oshpaz bilan oldindan kelishiladi: platformadan ketsa, bot unga tops
 
 **Mini App**
 
-- Bitta React ilova hamma botlar uchun ishlaydi, URL'da bot ID bo'ladi: `https://app.<domen>/?b=<botId>`. Qo'shimcha parametrlar: `m` (menyu), `g` (imzolangan guruh havolasi, "Mijoz Mini App'i" 2), `p=orders` (`/orders`). Main Mini App'da ular `start_param` orqali keladi: `m_<menuId>_g_<groupId>_<imzo>`.
+- Bitta React ilova hamma botlar uchun ishlaydi, URL'da bot ID bo'ladi: `https://app.<domen>/?b=<botId>`. Qo'shimcha parametrlar: `m` (menyu), `g` (imzolangan guruh havolasi, "Mijoz Mini App'i" 2), `w` (oshpaz saytidagi savat, 21-qadam), `p=orders` (`/orders`). Main Mini App'da ular `start_param` orqali keladi: `m_<menuId>_g_<groupId>_<imzo>` yoki `w_<token>`.
 - Server `initData`ni shu botning tokeni va Telegram'ning ochiq kaliti bilan tekshiradi. Boshqa botning tokeni bilan imzolangan `initData` rad etiladi.
 - `requestContact` natijasi Mini App'da tasdiq hisoblanmaydi: uning imzosi Telegram hujjatida yozilmagan. Mini App faqat "kontakt kutilmoqda" holatini boshlaydi (10 daqiqa), telefon esa `/tg/{botId}` webhook'iga kelgan contact xabari bilan tasdiqlanadi.
 - Sarlavhada oshpazning rasmi va nomi turadi.

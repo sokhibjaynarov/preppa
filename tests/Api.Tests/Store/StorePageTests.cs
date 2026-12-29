@@ -118,6 +118,20 @@ public sealed partial class StorePageTests(ApiPostgresFixture fixture)
         }
     }
 
+    /// <summary>Reloaded or opened from a bookmark, the cart is there: what is in it, only the visitor's browser knows.</summary>
+    [Fact]
+    public async Task CartPage_IsTheSite_AndNamesTheHomePageAsItsOwn()
+    {
+        var world = await CustomerApi.SeedWorldAsync(Services);
+        var slug = await StoreApi.OpenAsync(Services, world.Cook.CookId);
+
+        var (status, html, _) = await PageAsync(slug, "/savat?day=2026-12-30");
+        var (_, home, _) = await PageAsync(slug, "/");
+
+        Assert.Equal(HttpStatusCode.OK, status);
+        Assert.Equal(home, html);
+    }
+
     /// <summary>Criterion 3.</summary>
     [Fact]
     public async Task SuspendedCook_Is503WithoutTheirName()
