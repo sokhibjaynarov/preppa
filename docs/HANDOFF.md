@@ -9,13 +9,12 @@
 - **Production** (`preppa.uz`, `app.`, `admin.`, `api.`; Eskiz VPS): reliz #72 (`4b06e76`, 2026-12-18). WLCM **sandbox** kalitlari bilan ishlaydi (webhook id 165). Haqiqiy foydalanuvchi hali yo'q, demo oshpaz 2 bor.
 - **Qurilgan:** SPEC "Qurish tartibi" bo'yicha 1–19c-qadamlar. 3-bosqich birinchi oshpazlar fikridan keyin.
 - **Audit (2026-12-22):** butun loyiha tekshirildi, 91 ta topilma. 90 tasi tuzatildi va 2026-12-23 da `staging`ga kirdi (#73), production'da hali yo'q; bittasi egasida: repo va GHCR image'lari hammaga ochiq.
-- **Test server** (egasining uy kompyuteri): platforma nomi almashgach to'xtab turibdi, `docs/DEPLOY-TEST.md` bo'yicha yangi nomlar bilan noldan sozlanadi. 2026-12-29 da ko'rildi: eski nomdagi server (egasining uy papkasida, #47 kodi, eski `*.neutron.uz` nomlari) hali ishlayapti, deploy timer'i esa har 2 daqiqada xato beradi. Bazasidagi 47 ta migratsiya keyin bittaga yig'ilgan, shuning uchun yangilab bo'lmaydi: yangi stack bo'sh baza bilan ko'tariladi, eskisining volume'lari qoladi.
+- **Test server** (egasining uy kompyuteri, `~/preppa-server`): 2026-12-30 da 21-qadam branch'i bilan, bo'sh bazada qayta ko'tarildi. Domenlari hozircha eski `*.neutron.uz` nomlari, boti ham eskisi (`deploy/.env`da). Oshpaz saytlari `*.preppa.uz`da ochiladi: `preppa-sinov-cloudflared-1` konteyneri `preppa-server_edge` tarmog'iga ulangan (`docker network connect`). Avtomatik deploy (`preppa-deploy.timer`) hali yo'q, yangi versiya qo'lda qo'yiladi. Eski nomdagi stack to'xtatilgan, volume'lari turibdi, timer'i o'chirilgan. **Production'da sayt yoqilishidan oldin** `*.preppa.uz` DNS yozuvi va `preppa-sinov` tunnel'i olib tashlanadi, aks holda saytlar test serverga boradi.
 - **CI daqiqalari:** repo private bo'lsa Actions oyiga 2000 daqiqa bilan cheklangan; 2026-12-14 dan beri limit tugagan edi, public paytida CI bepul ishlaydi. Private'ga qaytgach CI ham, "Deploy production" tugmasi ham limit yangilanguncha to'xtashi mumkin. Unda: uy kompyuterida self-hosted runner (faqat private repo'da) yoki serverda `/opt/preppa/update.sh <sha>`.
 
 ## Ochiq PR'lar
 
-- **#81** (21-qadam, 3-PR: savat, bot, Mini App): CI yashil, egasining "merge qil"ini kutadi.
-- 4-PR ("Saytim", admin, ko'rsatkichlar): branch `step-21-cook-site-panel`, #81 ustida. PR #81 merge qilingach `staging`ga ochiladi.
+- **21-qadam, 4-PR** (`step-21-cook-site-panel` → `staging`): "Saytim", admin "Sayt" tabi, ko'rsatkichlar. Egasining telefon sinovini kutadi.
 
 2026-12-25 da egasining so'rovi bilan hammasi yopildi:
 
@@ -94,13 +93,14 @@ Setlar, chek, ingliz tili, yetkazish shartlari, bonuslar, menyu qoidasi va landi
 
 - 0-PR sinovi: `*.preppa.uz` bitta tunnel hostname'i bilan ishlaydi, havola rasmi WebP'da chiqadi, iPhone'da Instagram (story, Direct) → Telegram ochiladi. **Android va profil havolasi sinalmagan**: 2-PR'dan oldin. Sinov sahifasi egasining kompyuterida `~/preppa-sinov`da ishlab turibdi; tugagach konteynerlar, `preppa-sinov` tunnel'i va `*`, `aniq` DNS yozuvlari o'chiriladi (reja, 6-bo'lim).
 - 1-PR: API (`/api/store`, `/api/cook/site`), merge qilindi (#79).
-- Telefon sinovi (2026-12-29): `aziza.preppa.uz` egasining kompyuterida, soxta oshpaz bilan (`~/preppa-sinov/yangi`, tunnel `preppa-sinov`). Sinov tugagach stack, tunnel va `*` hamda `aniq` DNS yozuvlari olib tashlanadi.
+- 3-PR: savat, bot, Mini App, merge qilindi (#81, 2026-12-30).
+- Telefon sinovi: test serverda (yuqorida, "Holat"). Oldingi soxta oshpazli stack (`preppa-sayt-sinov`) to'xtatilgan. Sinov tugagach u, `preppa-sinov` tunnel'i va `*` hamda `aniq` DNS yozuvlari olib tashlanadi.
 - 2-PR, merge qilindi (#80): sahifa (`StorePage`, `web/miniapp/src/store`), Caddy bloki, compose. Production'da sayt yo'q, `STORE_HOSTS` va `STORE_HOST_SUFFIX` qo'yilmaguncha (DEPLOY.md 6.3). Sayt yoqadigan ekran 4-PR'da: test serverda ungacha API yoki SQL bilan yoqiladi.
 - 3-PR, branch `step-21-cook-site-cart`: saytda savat (`/savat`), `web_carts`, `cook_site_days`, `orders.source` (`WebCarts` migratsiyasi), bot `/start w_<token>`, Mini App `WebCartScreen`, oshpazda "Saytdan" belgisi. **Haqiqiy bot bilan sinalmagan**: buning uchun test server kerak.
 - 4-PR: Sozlamalar → "Saytim", admin panelda oshpaz kartasi → "Sayt" (nom, yoqish/o'chirish, 30 kunlik ko'rsatkich), "Egasini bo'shatish" saytni o'chiradi, mezonlar SPEC'ga ko'chdi. Qo'lda qolgani SPEC'da `— qo'lda:` bilan.
 - Qaror (Claude, egasi ko'rib chiqadi): owner o'chirgan saytni oshpaz o'zi qayta yoqa oladi; butunlay to'xtatish uchun oshpaz bloklanadi.
 
-1. Test serverni tiklash (`docs/DEPLOY-TEST.md`) va egasining sinovi (yuqorida, "Audit relizi").
+1. Egasining test serverdagi sinovi (yuqorida, "Audit relizi" va 21-qadam).
 2. Reliz (`staging` → `master`), "Deploy production", DEPLOY.md 11.
 3. WLCM production kalitlari, birinchi haqiqiy to'lov (DEPLOY.md 9).
 4. Birinchi oshpazlar, fikrlari `docs/FEEDBACK.md`ga (`docs/BOSHLASH-2.md` 4-bo'lim).
