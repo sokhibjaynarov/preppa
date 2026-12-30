@@ -29,6 +29,8 @@ export const keys = {
   customerDebt: (id: number) => ['customer-debt', id] as const,
   addresses: (active: boolean) => ['addresses', active] as const,
   delivery: ['delivery'] as const,
+  site: ['site'] as const,
+  siteName: (name: string) => ['site', 'name', name] as const,
   groups: ['groups'] as const,
   groupLink: ['group-link'] as const,
   settings: ['settings'] as const,
@@ -171,6 +173,22 @@ export function useMenuSummary(menuId: number) {
     queryKey: keys.summary(menuId),
     queryFn: ({ signal }) => api.get<T.MenuSummary>(`/api/cook/menus/${menuId}/summary`, signal),
     refetchInterval: ({ state: { data } }) => data?.status === 'open' && ORDERS_REFETCH_MS,
+  })
+}
+
+/** "Saytim": the cook's public site (21-qadam). `hostSuffix` null: this server has no sites. */
+export function useSite() {
+  const api = useApi()
+  return useQuery({ queryKey: keys.site, queryFn: ({ signal }) => api.get<T.CookSite>('/api/cook/site', signal) })
+}
+
+/** Whether a site's name can be taken. A failure says nothing: the save checks the name again. */
+export function useSiteName(name: string, enabled: boolean) {
+  const api = useApi()
+  return useQuery({
+    queryKey: keys.siteName(name),
+    queryFn: ({ signal }) => api.get<T.SiteName>(`/api/cook/site/slug?value=${encodeURIComponent(name)}`, signal),
+    enabled,
   })
 }
 

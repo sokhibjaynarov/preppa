@@ -108,7 +108,7 @@ public static class CookSiteEndpoints
 
         var now = time.GetUtcNow();
         var (result, site) = await CookSites.SaveAsync(
-            db, user.GetCookId(), new SiteFields(slug, request.Enabled, about, instagram, request.Accent), now, cancellationToken);
+            db, user.GetCookId(), new SiteFields(slug, request.Enabled, new SiteLook(about, instagram, request.Accent)), now, cancellationToken);
         return result switch
         {
             SiteSaveResult.Saved => TypedResults.Ok(ToResponse(site!, options.Value, now)),

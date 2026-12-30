@@ -10,6 +10,8 @@ import type {
   CookDetail,
   CookListQuery,
   CookListResponse,
+  CookSite,
+  CookSiteUpdate,
   CreateCookRequest,
   ExtendTrialRequest,
   HandoverLinkResponse,
@@ -86,6 +88,25 @@ export function useCookAddresses(id: number) {
   return useQuery({
     queryKey: queryKeys.cookAddresses(id),
     queryFn: ({ signal }) => api.request<CookAddressesResponse>(`/api/admin/cooks/${id}/addresses`, { signal }),
+  })
+}
+
+export function useCookSite(id: number) {
+  const api = useApi()
+  return useQuery({
+    queryKey: queryKeys.cookSite(id),
+    queryFn: ({ signal }) => api.request<CookSite>(`/api/admin/cooks/${id}/site`, { signal }),
+  })
+}
+
+/** Owner only: the site's name and whether it is on. Any failure reads the site again: it is no longer what was shown. */
+export function useUpdateCookSite(id: number) {
+  const api = useApi()
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (body: CookSiteUpdate) => api.request<CookSite>(`/api/admin/cooks/${id}/site`, { method: 'PUT', body }),
+    onSuccess: (site) => queryClient.setQueryData(queryKeys.cookSite(id), site),
+    onError: () => void queryClient.invalidateQueries({ queryKey: queryKeys.cookSite(id) }),
   })
 }
 
@@ -261,7 +282,11 @@ export function useReleaseOwner(id: number) {
       api.request<CookDetail>(`/api/admin/cooks/${id}/release-owner`, { method: 'POST', body: { reason } satisfies Api.CookBlockRequest }),
     onSuccess: onSaved,
     onError,
-    onSettled: () => void queryClient.invalidateQueries({ queryKey: queryKeys.cookHandover(id) }),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.cookHandover(id) })
+      // The site went off with its owner.
+      void queryClient.invalidateQueries({ queryKey: queryKeys.cookSite(id) })
+    },
   })
 }
 

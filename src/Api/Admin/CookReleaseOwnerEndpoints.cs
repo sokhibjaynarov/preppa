@@ -20,7 +20,7 @@ namespace Preppa.Api.Admin;
 /// "Egasini bo'shatish" (cook handover PR3, docs/superpowers/specs/2026-12-10-cook-handover.md §4, §6, §11 variant A):
 /// the owner takes a cook away from its Telegram user. The ownership and the owner's own phone and card change: the bot, its groups, the customers,
 /// orders, menus, status and trial stay. The cook's bot stops writing to the old owner (<c>cook_chat_access</c> off, their
-/// <c>/today</c> menu cleared), unused create-bot requests go, and the old owner's open tokens fail at their next request
+/// <c>/today</c> menu cleared), their public site goes off and loses its Instagram (<see cref="CookSites.CloseAsync"/>), unused create-bot requests go, and the old owner's open tokens fail at their next request
 /// (<see cref="AdminTokenRevalidation"/>). The cook is then handed over with an ordinary <c>h_</c> link. Refused with 409
 /// <c>open_invoices</c> while the cook has an unpaid invoice.
 /// </summary>
@@ -120,6 +120,9 @@ public static class CookReleaseOwnerEndpoints
             .Where(link => link.CookId == id && link.Token != null)
             .ExecuteUpdateAsync(set => set.SetProperty(link => link.Token, (string?)null).SetProperty(link => link.RevokedAt, now), cancellationToken);
 
+        // The site is on the open internet under the old owner's Instagram: off until the new one turns it on.
+        var siteClosed = await CookSites.CloseAsync(db, id, now, cancellationToken);
+
         db.AuditLog.Add(new AuditLogEntry
         {
             ActorType = AuditActorType.Owner,
@@ -130,7 +133,7 @@ public static class CookReleaseOwnerEndpoints
             EntityId = id.ToString(CultureInfo.InvariantCulture),
             Before = JsonSerializer.Serialize(new { owner_user_id = oldOwner }),
             // Never the card itself: only that it was cleared.
-            After = JsonSerializer.Serialize(new { owner_user_id = (long?)null, courier_links_revoked = revokedLinks, payment_details_cleared = hadCard }),
+            After = JsonSerializer.Serialize(new { owner_user_id = (long?)null, courier_links_revoked = revokedLinks, payment_details_cleared = hadCard, site_closed = siteClosed }),
             Reason = reason,
             CreatedAt = now,
         });

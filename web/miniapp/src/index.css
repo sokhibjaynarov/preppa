@@ -33,6 +33,14 @@
   --color-success: var(--success);
   --color-warning: var(--warning);
 
+  /* A site's six colors, for the cook to pick from: the same as in store/store.css (`store/colors.test.ts`). */
+  --color-site-berry: #a21848;
+  --color-site-orange: #a03d08;
+  --color-site-green: #28682f;
+  --color-site-teal: #0a686c;
+  --color-site-blue: #1d5aa6;
+  --color-site-plum: #69378a;
+
   --radius-card: 16px;
   --radius-control: 14px;
 }

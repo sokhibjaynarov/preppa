@@ -4,6 +4,7 @@ using Preppa.Domain.Analytics;
 using Preppa.Domain.Cooks;
 using Preppa.Domain.Finance;
 using Preppa.Domain.Menus;
+using Preppa.Domain.Orders;
 using Preppa.Infrastructure.Persistence;
 using Preppa.Infrastructure.Persistence.Tenancy;
 
@@ -61,6 +62,10 @@ public sealed record PlatformTotals(
 
 /// <summary>One day of the platform for the 30-day chart.</summary>
 public sealed record PlatformDay(DateOnly Date, long Orders, long Gmv, int ActiveCooks);
+
+/// <summary>From a visit of a cook's public site to an order, (<see cref="PlatformStats.SiteAsync"/>).</summary>
+/// <param name="CartsOpened">Carts that the Mini App opened in Telegram.</param>
+public sealed record SiteFunnel(int Visits, int Carts, int CartsOpened, int Orders);
 
 /// <summary>
 /// Reads every cook's numbers in one pass (platform code: no tenant, filters ignored on purpose). Everything comes
@@ -240,6 +245,25 @@ public sealed class PlatformStats(PreppaDbContext db, TimeProvider time)
             .Select(offset => from.AddDays(offset))
             .Select(date => (date, rows.GetValueOrDefault(date)))
             .ToList();
+    }
+
+    /// <summary>
+    /// One cook's public site over the last <paramref name="days"/> days (21-qadam): how many came, took a cart to Telegram,
+    /// opened it there and ordered. Not in the view: the first three are <c>cook_site_days</c>, an estimate that anybody can
+    /// add to. A cancelled order is none, as everywhere.
+    /// </summary>
+    public async Task<SiteFunnel> SiteAsync(long cookId, DateTimeOffset now, int days, CancellationToken cancellationToken)
+    {
+        var from = TashkentTime.Today(now).AddDays(-(days - 1));
+        var counts = await db.CookSiteDays.IgnoreQueryFilters([TenantFilter.Name])
+            .Where(day => day.CookId == cookId && day.Date >= from)
+            .GroupBy(day => day.CookId)
+            .Select(group => new { Visits = group.Sum(day => day.Visits), Carts = group.Sum(day => day.Carts), Opened = group.Sum(day => day.CartsOpened) })
+            .SingleOrDefaultAsync(cancellationToken);
+        var since = TashkentTime.At(from, TimeOnly.MinValue);
+        var orders = await db.Orders.IgnoreQueryFilters([TenantFilter.Name])
+            .CountAsync(order => order.CookId == cookId && order.Source == OrderSource.Site && order.Status != OrderStatus.Cancelled && order.CreatedAt >= since, cancellationToken);
+        return new SiteFunnel(counts?.Visits ?? 0, counts?.Carts ?? 0, counts?.Opened ?? 0, orders);
     }
 
     /// <summary>Refreshes <c>v_cook_daily_stats</c> now (outside any transaction), for a report that must be current.</summary>

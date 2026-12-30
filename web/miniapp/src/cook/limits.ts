@@ -10,5 +10,6 @@ export const limits = {
   fee: 1_000_000,
   perKmFee: 100_000,
   freeSubtotal: 100_000_000,
+  siteAbout: 200,
   km: { min: 0.5, max: 100 },
 } as const

@@ -949,6 +949,68 @@
         }
       }
     },
+    "/api/admin/cooks/{id}/site": {
+      "get": {
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminCookSiteResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      },
+      "put": {
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminCookSiteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminCookSiteResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/admin/cooks/{id}/unblock": {
       "post": {
         "parameters": [
@@ -5591,6 +5653,111 @@
           "total": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "AdminCookSiteRequest": {
+        "type": "object",
+        "required": [
+          "enabled",
+          "expectedEnabled"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "expectedEnabled": {
+            "type": "boolean"
+          },
+          "expectedSlug": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "slug": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "AdminCookSiteResponse": {
+        "type": "object",
+        "required": [
+          "about",
+          "enabled",
+          "funnel",
+          "hostSuffix",
+          "instagram",
+          "oldSlugs",
+          "slug",
+          "suggestion",
+          "updatedAt",
+          "url"
+        ],
+        "properties": {
+          "about": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "funnel": {
+            "$ref": "#/components/schemas/SiteFunnel"
+          },
+          "hostSuffix": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "instagram": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "oldSlugs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "slug": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "suggestion": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "updatedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "url": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -13212,6 +13379,33 @@
           "plum",
           "teal"
         ]
+      },
+      "SiteFunnel": {
+        "type": "object",
+        "required": [
+          "carts",
+          "cartsOpened",
+          "orders",
+          "visits"
+        ],
+        "properties": {
+          "carts": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "cartsOpened": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "orders": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "visits": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
       },
       "SiteSlugResponse": {
         "type": "object",

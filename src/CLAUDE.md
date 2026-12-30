@@ -28,7 +28,7 @@ More rules, by area: `src/Infrastructure/Orders/CLAUDE.md` (orders and money: re
 - The site's HTML is `StorePage` (`GET /store-page/…`, Caddy sends every page of a site there): the head for link previews, `/store.js` and `/store.css` by fixed names, and the header whose classes are in `web/miniapp/src/store/store.css`. A cook's text goes through `Text()`. An old name redirects with 302, never 301 (a cook may take the name back). `StorePageTests` and `web/miniapp/e2e/storeSite.ts` hold the same page.
 - A cart of the site is `web_carts` (24 h, deleted by `cleanup-expired-links`): `POST /api/store/carts` upserts by `(cook_id, client_request_id)`, so the token and the link stay while the cart changes. The token buys nothing and holds no portion; at the order it only sets `orders.source` (`StoreCarts.SourceAsync`), and a made-up one stops nothing. Writes go through `StoreSites.WriteAsync` (the same 4 connections) and `StoreCartLimiter` (one cook's site, 600 a minute). `cook_site_days` holds the counts, nothing about a visitor.
 - What both the Mini App and the site show of menus is read by `PublishedMenus` (`src/Api/Customers`).
-- A site's name is taken or left only through `CookSites.SaveAsync`: it locks the cook, then the names in order. Old names stay the cook's (`cook_site_old_slugs`).
+- A site's name is taken or left only through `CookSites.SaveAsync` (the cook's `/api/cook/site` and the owner's `/api/admin/cooks/{id}/site`): it locks the cook, then the names in order. The owner's change skips the 30-day lock and starts it for the cook. Old names stay the cook's (`cook_site_old_slugs`).
 - `Store:HostSuffix` empty: the server has no sites (the default, also in development).
 
 # Erasing a customer's data
