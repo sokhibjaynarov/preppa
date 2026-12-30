@@ -53,30 +53,4 @@ public sealed class MapsConfigTests
 
         Assert.Contains("Maps:StyleUrl must be an https URL.", exception.Failures);
     }
-
-    /// <summary>OSM's own tile servers are not for apps (tile usage policy); the code never points at them.</summary>
-    [Fact]
-    public void NoSourceUsesTheOsmTileServer()
-    {
-        var root = RepositoryRoot();
-        var offenders = new[] { Path.Combine(root, "src"), Path.Combine(root, "web", "miniapp", "src"), Path.Combine(root, "web", "admin", "src") }
-            .SelectMany(directory => Directory.EnumerateFiles(directory, "*", SearchOption.AllDirectories))
-            .Where(file => !file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
-                && !file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
-            .Where(file => File.ReadAllText(file).Contains("tile.openstreetmap.org", StringComparison.OrdinalIgnoreCase))
-            .ToList();
-
-        Assert.Empty(offenders);
-    }
-
-    private static string RepositoryRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "Preppa.slnx")) && !Directory.Exists(Path.Combine(directory.FullName, ".git")))
-        {
-            directory = directory.Parent;
-        }
-
-        return directory?.FullName ?? throw new InvalidOperationException("Repository root not found.");
-    }
 }

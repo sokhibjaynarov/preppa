@@ -14,7 +14,9 @@
 
 ## Ochiq PR'lar
 
-Yo'q. 2026-12-25 da egasining so'rovi bilan hammasi yopildi:
+- `ci-path-filter` → `staging`: PR'da backendning to'liq testlari va Mini App e2e faqat kerak bo'lganda yuradi (`.github/scripts/changed-areas.sh`), `staging` va `master` push'larida doim hammasi.
+
+2026-12-25 da egasining so'rovi bilan hammasi yopildi:
 
 - `staging`ga kirdi: #74 (admin), #75 (Mini App), #63 (landing), #76 (NuGet: EF Core 10.0.16, Telegram.Bot, AWS SDK).
 - Merge qilinmasdan yopildi: #2 (Npgsql 11: EF provider 11 bilan birga yuradi, u faqat .NET 11'da ishlaydi), #45 (MapLibre 6: xarita fayli 264 emas, 296 KB, chegara 300, ustiga alohida worker; `master`ga ochilgan edi; o'rniga 5.24.2), #44 (react-router 8: `master`ga ochilgan edi; o'rniga 7.18.8). `.github/dependabot.yml` bu uchtasining katta versiyasini endi taklif qilmaydi (relizdan keyin kuchga kiradi: Dependabot faylni `master`dan o'qiydi).
