@@ -1,13 +1,19 @@
 import { createContext, useContext } from 'react'
 import type { ApiClient } from '../api/client.ts'
 import type { Language } from '../i18n/index.ts'
-import type { CartStore } from './cart.ts'
+import type { CustomerMe } from '../api/customerTypes.ts'
+import type { Cart, CartStore } from './cart.ts'
 import type { CustomerLaunch } from './launch.ts'
+
+/** What the menu screen says about a cart from the site that could not be taken over as it was. `day`: its menu's date. */
+export type WebCartNote = { problem: 'partial' | 'nothing' | 'gone' } | { problem: 'closed'; day: string }
 
 /** Screens of the customer app. Tabs are the roots; the rest is pushed on top. */
 export type CustomerRoute =
   /** Without `menuId`: the standard day (see `MenuScreen`). `notRepeated`: what "Takrorlash" could not put in the cart. */
-  | { name: 'menu'; menuId?: number | null; editOrderId?: number; notice?: 'already_ordered'; notRepeated?: string }
+  | { name: 'menu'; menuId?: number | null; editOrderId?: number; notice?: 'already_ordered'; notRepeated?: string; webCart?: WebCartNote }
+  /** Takes over the cart filled on the cook's site, then goes on to the menu or the cart. */
+  | { name: 'web-cart'; token: string }
   | { name: 'onboarding'; menuId: number }
   | { name: 'cart'; menuId: number }
   /** "Barcha taomlar": the cook's catalog, read-only. */
@@ -38,6 +44,14 @@ export function customerTabOf(route: CustomerRoute): CustomerTab {
   }
 }
 
+/** After the menu: the cart, or first what an order cannot be placed without. */
+export function orderStep(menuId: number, me: CustomerMe | undefined, cart: Cart): CustomerRoute {
+  const profile = me?.profile
+  // Step 19: a customer without an address who picks up (the cook offers pickup) goes straight to the cart.
+  const pickupOnly = profile && !profile.address && me.cook.delivery?.pickup && cart.pickup === true
+  return profile?.address || pickupOnly ? { name: 'cart', menuId } : { name: 'onboarding', menuId }
+}
+
 export type CustomerNavigation = {
   route: CustomerRoute
   push: (route: CustomerRoute) => void
@@ -50,6 +64,7 @@ export type CustomerNavigation = {
 export type CustomerSession = {
   api: ApiClient
   launch: CustomerLaunch
+  botId: number | null
   /** The cook's read-only "customer view": no ordering, no onboarding, no profile. */
   preview: boolean
   carts: CartStore

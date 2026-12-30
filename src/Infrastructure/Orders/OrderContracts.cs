@@ -54,6 +54,8 @@ public sealed record PlaceOrderRequest(
 
     /// <inheritdoc cref="ChangeOrderRequest.Expected"/>
     public OrderCost? Expected { get; init; }
+
+    public OrderSource? Source { get; init; }
 }
 
 public sealed record ChangeOrderRequest(

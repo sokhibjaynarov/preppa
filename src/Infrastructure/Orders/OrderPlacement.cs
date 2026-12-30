@@ -108,6 +108,7 @@ public sealed class OrderPlacement(PreppaDbContext db, TimeProvider clock)
                 Comment = OrderInput.NormalizeComment(request.Comment),
                 CreatedBy = request.CreatedBy,
                 ClientRequestId = request.ClientRequestId,
+                Source = request.Source,
                 Status = late ? OrderStatus.Preparing : OrderStatus.Accepted,
             };
             var delivery = OrderDelivery.Quote(

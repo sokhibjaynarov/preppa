@@ -1,12 +1,11 @@
-import { useEffect, useRef } from 'react'
 import type { CustomerMenuItem } from '../api/customerTypes.ts'
 import { money } from '../format.ts'
 import { BonusNote } from '../ui/bonus.tsx'
 import { t } from '../i18n/index.ts'
 import { StatusPill } from '../ui/display.tsx'
+import { AddToCart } from '../ui/AddToCart.tsx'
 import { Icon } from '../ui/Icon.tsx'
 import { Photo } from '../ui/Photo.tsx'
-import { Stepper } from './DishCard.tsx'
 import { componentChip, setPhoto, soldOutText } from './setText.ts'
 
 type Props = { item: CustomerMenuItem; qty: number; max: number; readOnly: boolean; onChange: (qty: number) => void; onOpen: () => void }
@@ -20,19 +19,6 @@ export function SetCard({ item, qty, max, readOnly, onChange, onOpen }: Props) {
   const soldOut = item.soldOut && qty === 0
   const saving = item.saving ?? 0
   const photo = setPhoto(item)
-  const add = useRef<HTMLButtonElement>(null)
-  const plus = useRef<HTMLButtonElement>(null)
-  const swapped = useRef<'stepper' | 'add' | null>(null)
-  useEffect(() => {
-    if (swapped.current === 'add' && qty === 0) add.current?.focus()
-    if (swapped.current === 'stepper' && qty > 0) plus.current?.focus()
-    swapped.current = null
-  }, [qty])
-
-  const change = (next: number) => {
-    swapped.current = qty === 0 && next > 0 ? 'stepper' : qty > 0 && next === 0 ? 'add' : null
-    onChange(next)
-  }
 
   return (
     <li className="group overflow-hidden rounded-card border-2 border-tg-button/25 bg-tg-section" data-sold-out={soldOut || undefined}>
@@ -73,19 +59,8 @@ export function SetCard({ item, qty, max, readOnly, onChange, onOpen }: Props) {
           </div>
           {soldOut ? (
             <StatusPill tone="danger">{t('custSoldOut')}</StatusPill>
-          ) : readOnly ? null : qty === 0 ? (
-            <button
-              ref={add}
-              type="button"
-              onClick={() => change(1)}
-              aria-label={t('custAddLabel', { name: item.name })}
-              className="min-h-11 w-32 shrink-0 rounded-full bg-tg-button px-2 text-sm font-semibold text-tg-button-text disabled:opacity-40"
-              disabled={max === 0}
-            >
-              {t('custAdd')}
-            </button>
-          ) : (
-            <Stepper name={item.name} qty={qty} max={max} onChange={change} plusRef={plus} />
+          ) : readOnly ? null : (
+            <AddToCart name={item.name} qty={qty} max={max} onChange={onChange} />
           )}
         </div>
         <button

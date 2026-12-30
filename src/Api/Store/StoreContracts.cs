@@ -102,3 +102,20 @@ public sealed record StoreDish(long Id, string Name, string? Description, DishCa
 {
     public static StoreDish Of(CustomerDishResponse dish) => new(dish.Id, dish.Name, dish.Description, dish.Category, dish.PhotoUrl, dish.Price);
 }
+
+/// <param name="ClientRequestId">The visitor's cart: saving it again changes the same one, and its link stays.</param>
+public sealed record StoreCartRequest(long MenuId, List<WebCartLine>? Lines, Guid ClientRequestId);
+
+/// <param name="TelegramUrl">Opens the cook's bot with this cart.</param>
+public sealed record StoreCartResponse(string TelegramUrl);
+
+public enum StoreEventKind
+{
+    /// <summary>A person touched the page, the first time in this window today.</summary>
+    Visit,
+
+    /// <summary>The button to Telegram was tapped with a cart.</summary>
+    Handoff,
+}
+
+public sealed record StoreEventRequest(StoreEventKind Kind);

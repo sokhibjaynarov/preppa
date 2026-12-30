@@ -295,7 +295,13 @@ public sealed class CookGraph
         // 21-qadam: the cook's public site and a name it had before.
         var site = new CookSite { CookId = cook.Id, Slug = $"cook-{cook.Id}", UpdatedAt = DateTimeOffset.UtcNow };
         var oldSlug = new CookSiteOldSlug { CookId = cook.Id, Slug = $"old-cook-{cook.Id}" };
-        db.AddRange(paymentEntry, receipt, invoiceOrder, site, oldSlug);
+        var webCart = new WebCart
+        {
+            CookId = cook.Id, MenuId = menu.Id, Token = WebCart.NewToken(), Lines = WebCart.Write([new WebCartLine(menuItem.Id, 1)]),
+            ClientRequestId = Guid.NewGuid(), ExpiresAt = DateTimeOffset.UtcNow.AddHours(1),
+        };
+        var siteDay = new CookSiteDay { CookId = cook.Id, Date = new DateOnly(2026, 12, 29), Visits = 1 };
+        db.AddRange(paymentEntry, receipt, invoiceOrder, site, oldSlug, webCart, siteDay);
         await db.SaveChangesAsync(cancellationToken);
 
         return new CookGraph
@@ -360,6 +366,8 @@ public sealed class CookGraph
                 new(typeof(InvoicePaymentOrder), invoiceOrder.Id),
                 new(typeof(CookSite), site.Id),
                 new(typeof(CookSiteOldSlug), oldSlug.Id),
+                new(typeof(WebCart), webCart.Id),
+                new(typeof(CookSiteDay), siteDay.Id),
             ],
         };
     }

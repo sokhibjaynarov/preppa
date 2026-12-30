@@ -139,6 +139,7 @@ app.MapWlcmWebhookEndpoint();
 app.MapCustomerProfileEndpoints();
 app.MapCustomerAddressEndpoints();
 app.MapCustomerMenuEndpoints();
+app.MapCustomerWebCartEndpoints();
 app.MapCustomerOrderEndpoints();
 app.MapCustomerForgetEndpoints();
 app.MapReceiptEndpoints();

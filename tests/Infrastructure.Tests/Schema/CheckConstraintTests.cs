@@ -57,6 +57,15 @@ public sealed class CheckConstraintTests(PostgresFixture fixture)
     }
 
     [Fact]
+    public async Task Orders_SourceIsAKnownOne_AndASiteCountsUpOnly()
+    {
+        var graph = await CookGraph.SeedAsync(fixture, Ct);
+
+        await RefusedAsync("ck_orders_source", $"UPDATE orders SET source = 'shop' WHERE cook_id = {graph.CookId}");
+        await RefusedAsync("ck_cook_site_days_non_negative", $"UPDATE cook_site_days SET carts = -1 WHERE cook_id = {graph.CookId}");
+    }
+
+    [Fact]
     public Task Plans_NameIsNotBlank() => RefusedAsync(
         "ck_plans_name_not_blank",
         $"INSERT INTO plans (name, monthly_price, per_order_price, trial_days, active) VALUES ('  ', 1, 0, 14, true)");

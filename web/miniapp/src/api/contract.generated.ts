@@ -248,6 +248,7 @@ export type CookOrderDetail = {
   readyAt: string | null // date-time
   receipt: ReceiptStatus | null
   receiptPaid: number
+  source: OrderSource | null
   status: OrderStatus
   subtotal: number
   total: number
@@ -668,6 +669,7 @@ export type CustomerPlaceOrderRequest = {
   group?: string | null
   items?: OrderLineRequest[] | null
   paymentMethod: OrderPaymentMethod
+  webCart?: string | null
 }
 
 export type CustomerPlacedOrderResponse = {
@@ -713,6 +715,11 @@ export type CustomerUserResponse = {
   firstName: string
   language: Language
   phone: string | null
+}
+
+export type CustomerWebCartResponse = {
+  lines: WebCartLine[]
+  menuId: number
 }
 
 export type DeliveryMode = 'distance' | 'fixed' | 'free' | 'taxi'
@@ -1027,6 +1034,8 @@ export type OrderLineRequest = {
 
 export type OrderPaymentMethod = 'card' | 'cash'
 
+export type OrderSource = 'site'
+
 export type OrderStatus = 'accepted' | 'cancelled' | 'delivered' | 'on_the_way' | 'preparing'
 
 export type PaidStatus = 'paid' | 'unpaid'
@@ -1228,6 +1237,16 @@ export type StartChecklistResponse = {
   menuCreated: boolean
 }
 
+export type StoreCartRequest = {
+  clientRequestId: string // uuid
+  lines?: WebCartLine[] | null
+  menuId: number
+}
+
+export type StoreCartResponse = {
+  telegramUrl: string
+}
+
 export type StoreDay = {
   acceptingOrders: boolean
   date: string // date
@@ -1256,6 +1275,12 @@ export type StoreDish = {
   name: string
   photoUrl: string | null
   price: number
+}
+
+export type StoreEventKind = 'handoff' | 'visit'
+
+export type StoreEventRequest = {
+  kind: StoreEventKind
 }
 
 export type StoreMenuItem = {
@@ -1420,6 +1445,11 @@ export type UpcomingMenu = {
   publishAt: string | null // date-time
   status: MenuStatus
   total: number
+}
+
+export type WebCartLine = {
+  menuItemId: number
+  qty: number
 }
 
 /** The query of GET /api/cook/addresses. */

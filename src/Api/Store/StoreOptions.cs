@@ -18,6 +18,9 @@ public sealed partial class StoreOptions
     /// <summary>How long an answer is given again without asking the database: a story brings hundreds of people at once.</summary>
     public TimeSpan CacheFor { get; set; } = TimeSpan.FromSeconds(15);
 
+    /// <summary>Saved carts a minute for one site, all visitors together: every change of a cart is saved.</summary>
+    public int CartsPerMinute { get; set; } = 600;
+
     public bool HasValidHostSuffix => HostSuffix.Length == 0 || Suffix().IsMatch(HostSuffix);
 
     public string? UrlOf(string slug) => HostSuffix.Length == 0 ? null : $"https://{slug}{HostSuffix}";

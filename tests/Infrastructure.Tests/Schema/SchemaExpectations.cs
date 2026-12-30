@@ -34,6 +34,9 @@ public static class SchemaExpectations
 
         // 21-qadam: a cook's public site and the names it had before.
         "cook_sites", "cook_site_old_slugs",
+
+        // 21-qadam: the sites' carts on their way to Telegram, and what a site counts a day.
+        "web_carts", "cook_site_days",
     ];
 
     /// <summary>Money in whole so'm: every one of these is bigint.</summary>
@@ -58,6 +61,7 @@ public static class SchemaExpectations
     public static readonly string[] DateColumns =
     [
         "daily_menus.date", "invoices.period_start", "invoices.period_end", "v_cook_daily_stats.date",
+        "cook_site_days.date",
     ];
 
     /// <summary>The only time-of-day (time without time zone) columns.</summary>
@@ -147,6 +151,9 @@ public static class SchemaExpectations
         new("cook_sites", "cook_id", null, false),
         new("cook_sites", "slug", null, false),
         new("cook_site_old_slugs", "slug", null, false),
+        new("web_carts", "token", null, false),
+        new("web_carts", "cook_id, client_request_id", null, false),
+        new("cook_site_days", "cook_id, date", null, false),
 
         // Required by REFRESH MATERIALIZED VIEW CONCURRENTLY.
         new("v_cook_daily_stats", "cook_id, date", null, false),

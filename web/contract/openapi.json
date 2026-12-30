@@ -5000,6 +5000,32 @@
         }
       }
     },
+    "/api/customer/web-carts/{token}": {
+      "get": {
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerWebCartResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/customer/write-access": {
       "post": {
         "responses": {
@@ -5057,6 +5083,32 @@
         }
       }
     },
+    "/api/store/carts": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StoreCartRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreCartResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/store/dishes": {
       "get": {
         "responses": {
@@ -5072,6 +5124,25 @@
               }
             },
             "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/store/events": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StoreEventRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
           }
         }
       }
@@ -7511,6 +7582,7 @@
           "readyAt",
           "receipt",
           "receiptPaid",
+          "source",
           "status",
           "subtotal",
           "total",
@@ -7624,6 +7696,16 @@
           "receiptPaid": {
             "type": "integer",
             "format": "int64"
+          },
+          "source": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/OrderSource"
+              }
+            ]
           },
           "status": {
             "$ref": "#/components/schemas/OrderStatus"
@@ -9854,6 +9936,12 @@
           },
           "paymentMethod": {
             "$ref": "#/components/schemas/OrderPaymentMethod"
+          },
+          "webCart": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -10050,6 +10138,25 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "CustomerWebCartResponse": {
+        "type": "object",
+        "required": [
+          "lines",
+          "menuId"
+        ],
+        "properties": {
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WebCartLine"
+            }
+          },
+          "menuId": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -12099,6 +12206,12 @@
           "cash"
         ]
       },
+      "OrderSource": {
+        "type": "string",
+        "enum": [
+          "site"
+        ]
+      },
       "OrderStatus": {
         "type": "string",
         "enum": [
@@ -13177,6 +13290,43 @@
           }
         }
       },
+      "StoreCartRequest": {
+        "type": "object",
+        "required": [
+          "clientRequestId",
+          "menuId"
+        ],
+        "properties": {
+          "clientRequestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "lines": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/WebCartLine"
+            }
+          },
+          "menuId": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "StoreCartResponse": {
+        "type": "object",
+        "required": [
+          "telegramUrl"
+        ],
+        "properties": {
+          "telegramUrl": {
+            "type": "string"
+          }
+        }
+      },
       "StoreDay": {
         "type": "object",
         "required": [
@@ -13312,6 +13462,24 @@
           "price": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "StoreEventKind": {
+        "type": "string",
+        "enum": [
+          "handoff",
+          "visit"
+        ]
+      },
+      "StoreEventRequest": {
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/StoreEventKind"
           }
         }
       },
@@ -14222,6 +14390,23 @@
               "null",
               "integer"
             ],
+            "format": "int32"
+          }
+        }
+      },
+      "WebCartLine": {
+        "type": "object",
+        "required": [
+          "menuItemId",
+          "qty"
+        ],
+        "properties": {
+          "menuItemId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "qty": {
+            "type": "integer",
             "format": "int32"
           }
         }

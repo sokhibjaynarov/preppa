@@ -138,6 +138,19 @@ describe('customer onboarding', () => {
     expect(screen.getByText('IT Park, 3-qavat')).toBeInTheDocument()
   })
 
+  it("a newcomer with a cart from the cook's site (21-qadam): phone and address first, and the cart is still there", async () => {
+    const user = userEvent.setup()
+    const token = 'site-cart_site-cart_01'
+    const { api, routes } = server([itPark])
+    routes[`GET /api/customer/web-carts/${token}`] = { menuId: 5, lines: [{ menuItemId: 11, qty: 2 }] }
+    renderCustomer(api, { menuId: null, groupRef, webCart: token })
+
+    await user.click(await screen.findByRole('button', { name: 'Telefon raqamni yuborish' }))
+
+    expect(await screen.findByRole('heading', { name: 'Savat' }, { timeout: 3000 })).toBeInTheDocument()
+    expect(await screen.findByText("30 000 so'm × 2")).toBeInTheDocument()
+  })
+
   it.each(['profile', 'address'])('a failed /me after the %s was saved shows the error with a retry, not a loader for ever', async (step) => {
     const user = userEvent.setup()
     // The own address is saved by a POST that answers with the address only, so `/me` is read again.

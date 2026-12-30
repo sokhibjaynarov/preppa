@@ -63,6 +63,10 @@ public sealed partial class PreppaDbContext(DbContextOptions<PreppaDbContext> op
 
     public DbSet<CookSiteOldSlug> CookSiteOldSlugs => Set<CookSiteOldSlug>();
 
+    public DbSet<CookSiteDay> CookSiteDays => Set<CookSiteDay>();
+
+    public DbSet<WebCart> WebCarts => Set<WebCart>();
+
     public DbSet<TgGroup> TgGroups => Set<TgGroup>();
 
     public DbSet<GroupAddress> GroupAddresses => Set<GroupAddress>();

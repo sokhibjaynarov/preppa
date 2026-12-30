@@ -68,6 +68,8 @@ public sealed partial class CustomerIsolationTests(ApiPostgresFixture fixture)
         ["GET /api/customer/menus/today"] = new(Expect.NoVictimData, (client, _, _) => client.GetAsync("/api/customer/menus/today", Ct)),
         ["GET /api/customer/menus/{id:long}"] = new(Expect.NoVictimData, (client, victim, _) => client.GetAsync($"/api/customer/menus/{victim.MenuId}", Ct)),
         ["GET /api/customer/menus/available"] = new(Expect.NoVictimData, (client, _, _) => client.GetAsync("/api/customer/menus/available", Ct)),
+        // A cart has nobody's name on it: whoever has its link reads the dishes in it.
+        ["GET /api/customer/web-carts/{token}"] = new(Expect.NoVictimData, (client, _, _) => client.GetAsync("/api/customer/web-carts/made-up", Ct)),
         ["GET /api/customer/dishes"] = new(Expect.NoVictimData, (client, _, _) => client.GetAsync("/api/customer/dishes", Ct)),
 
         // Placing an order with the victim's client_request_id must not hand back the victim's order.

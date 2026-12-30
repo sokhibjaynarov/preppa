@@ -664,6 +664,55 @@ namespace Preppa.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Preppa.Domain.Cooks.CookSiteDay", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<int>("Carts")
+                        .HasColumnType("integer")
+                        .HasColumnName("carts");
+
+                    b.Property<int>("CartsOpened")
+                        .HasColumnType("integer")
+                        .HasColumnName("carts_opened");
+
+                    b.Property<long>("CookId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("cook_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date")
+                        .HasColumnName("date");
+
+                    b.Property<int>("Visits")
+                        .HasColumnType("integer")
+                        .HasColumnName("visits");
+
+                    b.HasKey("Id")
+                        .HasName("pk_cook_site_days");
+
+                    b.HasIndex("CookId", "Date")
+                        .IsUnique()
+                        .HasDatabaseName("ix_cook_site_days_cook_id_date");
+
+                    b.ToTable("cook_site_days", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_cook_site_days_non_negative", "visits >= 0 AND carts >= 0 AND carts_opened >= 0");
+                        });
+                });
+
             modelBuilder.Entity("Preppa.Domain.Cooks.CookSiteOldSlug", b =>
                 {
                     b.Property<long>("Id")
@@ -869,6 +918,72 @@ namespace Preppa.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_tg_groups_language", "language IN ('uz', 'ru', 'en')");
                         });
+                });
+
+            modelBuilder.Entity("Preppa.Domain.Cooks.WebCart", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<Guid>("ClientRequestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("client_request_id");
+
+                    b.Property<long>("CookId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasColumnName("cook_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<string>("Lines")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("lines");
+
+                    b.Property<long>("MenuId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("menu_id");
+
+                    b.Property<DateTimeOffset?>("OpenedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("opened_at");
+
+                    b.Property<string>("Token")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("token");
+
+                    b.HasKey("Id")
+                        .HasName("pk_web_carts");
+
+                    b.HasIndex("ExpiresAt")
+                        .HasDatabaseName("ix_web_carts_expires_at");
+
+                    b.HasIndex("Token")
+                        .IsUnique()
+                        .HasDatabaseName("ix_web_carts_token");
+
+                    b.HasIndex("CookId", "ClientRequestId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_web_carts_cook_id_client_request_id");
+
+                    b.HasIndex("MenuId", "CookId")
+                        .HasDatabaseName("ix_web_carts_menu_id_cook_id");
+
+                    b.ToTable("web_carts", (string)null);
                 });
 
             modelBuilder.Entity("Preppa.Domain.Delivery.CourierLink", b =>
@@ -2368,6 +2483,10 @@ namespace Preppa.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("ready_at");
 
+                    b.Property<string>("Source")
+                        .HasColumnType("text")
+                        .HasColumnName("source");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasColumnType("text")
@@ -2438,6 +2557,8 @@ namespace Preppa.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_orders_pickup_no_fee", "fulfillment <> 'pickup' OR delivery_fee = 0");
 
                             t.HasCheckConstraint("ck_orders_ready_pickup_only", "ready_at IS NULL OR fulfillment = 'pickup'");
+
+                            t.HasCheckConstraint("ck_orders_source", "source IN ('site')");
 
                             t.HasCheckConstraint("ck_orders_status", "status IN ('accepted', 'preparing', 'on_the_way', 'delivered', 'cancelled')");
 
@@ -3651,6 +3772,16 @@ namespace Preppa.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_cook_sites_cooks_cook_id");
                 });
 
+            modelBuilder.Entity("Preppa.Domain.Cooks.CookSiteDay", b =>
+                {
+                    b.HasOne("Preppa.Domain.Cooks.Cook", null)
+                        .WithMany()
+                        .HasForeignKey("CookId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_cook_site_days_cooks_cook_id");
+                });
+
             modelBuilder.Entity("Preppa.Domain.Cooks.CookSiteOldSlug", b =>
                 {
                     b.HasOne("Preppa.Domain.Cooks.Cook", null)
@@ -3706,6 +3837,24 @@ namespace Preppa.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_tg_groups_cook_bots_cook_bot_id_cook_id");
+                });
+
+            modelBuilder.Entity("Preppa.Domain.Cooks.WebCart", b =>
+                {
+                    b.HasOne("Preppa.Domain.Cooks.Cook", null)
+                        .WithMany()
+                        .HasForeignKey("CookId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_web_carts_cooks_cook_id");
+
+                    b.HasOne("Preppa.Domain.Menus.DailyMenu", null)
+                        .WithMany()
+                        .HasForeignKey("MenuId", "CookId")
+                        .HasPrincipalKey("Id", "CookId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_web_carts_daily_menus_menu_id_cook_id");
                 });
 
             modelBuilder.Entity("Preppa.Domain.Delivery.CourierLink", b =>

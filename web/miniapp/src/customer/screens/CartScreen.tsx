@@ -140,6 +140,7 @@ function CartBody({ menu, me }: { menu: CustomerMenu; me: CustomerMe }) {
             ...body,
             addressId,
             group: launch.groupRef,
+            webCart: cart.webCart ?? null,
           } satisfies Api.CustomerPlaceOrderRequest)
     },
     [customerKeys.menus, customerKeys.orders, customerKeys.balance],

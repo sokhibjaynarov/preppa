@@ -349,6 +349,8 @@ export type Order = {
   canChange?: boolean
   /** Changes with everything an edit can change; an edit sends back the one its form was opened with (409 `order_changed`). */
   version?: string | null
+  /** `site`: the customer came with a cart from the cook's public site (21-qadam). */
+  source?: 'site' | null
 }
 
 export type ReceiptStatus = 'pending' | 'confirmed' | 'rejected'
