@@ -17,7 +17,7 @@
     "test:build": "node --test --test-concurrency=1 \"tests/build/*.test.ts\""
   },
   "dependencies": {
-    "astro": "^7.5.2"
+    "astro": "^7.5.4"
   },
   "private": true,
   "devDependencies": {
