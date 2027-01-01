@@ -42,8 +42,8 @@
       },
       "AWSSDK.Core": {
         "type": "Transitive",
-        "resolved": "4.1.100.2",
-        "contentHash": "RFr59X/zFZuhAVDdUOY3O/WKTobh0DYDGwm4XTQojYEMbXKkkdAfIWBXYC60TIRsFJp7GS1cLKErPpRwB/86SQ==",
+        "resolved": "4.1.100.4",
+        "contentHash": "JeI/90vYLjf0lAZoV6ye6PBvrWCdSNwwngXisiP7CkxRxhuTluKvTaf0AHJFPZBm6vdWOVNpx8rgo/8O0ZqTqg==",
         "dependencies": {
           "AWSSDK.Extensions.Numerics": "[4.1.100, 5.0.0)",
           "System.IO.Hashing": "11.0.0"
@@ -587,18 +587,18 @@
       },
       "Sentry": {
         "type": "Transitive",
-        "resolved": "7.1.0",
-        "contentHash": "bI0DJ6Zr9Q1zjwPku5rTCQ/wiOCTKowqyOhlDCIsuVJSf1a0RbItjJsbH0fTvygJi2wC0KLLxGYqBRr+aA/9Qg=="
+        "resolved": "7.1.1",
+        "contentHash": "UKc4iypkkqxKZ4URnBZufsQJRKpH5WsjZO2jPT1LUzK/9RoWf78f+I1/S+khd4yj1VLKG7KnhPNXHjTJI/QkUA=="
       },
       "Sentry.Extensions.Logging": {
         "type": "Transitive",
-        "resolved": "7.1.0",
-        "contentHash": "Xmzb5vurOV+73AvsHdl5IYledSKPOk27pGw6C0E7Ka2RRZ8HeVQSSZscsE/8VKK8jHUwpbpLlDzNuSFL07TcOA==",
+        "resolved": "7.1.1",
+        "contentHash": "tludRuJafeOyys4oYxOqqPVTTQInDW9I4CRqaszDIRPR43/fHT7oJwf9a+feiNF+9B3cTy1PwXZWLaiowdH/Tg==",
         "dependencies": {
           "Microsoft.Extensions.Configuration.Binder": "10.0.0",
           "Microsoft.Extensions.Http": "10.0.0",
           "Microsoft.Extensions.Logging.Configuration": "10.0.0",
-          "Sentry": "7.1.0"
+          "Sentry": "7.1.1"
         }
       },
       "SharpZipLib": {
@@ -736,7 +736,7 @@
           "Hangfire.PostgreSql": "[1.21.1, )",
           "Microsoft.AspNetCore.Authentication.JwtBearer": "[10.0.16, )",
           "Preppa.Infrastructure": "[1.0.0, )",
-          "Sentry.AspNetCore": "[7.1.0, )",
+          "Sentry.AspNetCore": "[7.1.1, )",
           "Wlcm.Client.AspNetCore": "[0.1.0, )"
         }
       },
@@ -746,7 +746,7 @@
       "preppa.infrastructure": {
         "type": "Project",
         "dependencies": {
-          "AWSSDK.S3": "[4.1.100.2, )",
+          "AWSSDK.S3": "[4.1.100.3, )",
           "BouncyCastle.Cryptography": "[2.7.0, )",
           "EFCore.NamingConventions": "[10.0.1, )",
           "Microsoft.EntityFrameworkCore.Relational": "[10.0.16, )",
@@ -760,11 +760,11 @@
       },
       "AWSSDK.S3": {
         "type": "CentralTransitive",
-        "requested": "[4.1.100.2, )",
-        "resolved": "4.1.100.2",
-        "contentHash": "taRPmS9MAKsL7mbwaeWDq/VHVcSQOUEqC7G7FgztEJP0Ihfc9DTGFUXfRmlYZRo8e1Wo53U0y/KR8WoTR4RLpQ==",
+        "requested": "[4.1.100.3, )",
+        "resolved": "4.1.100.3",
+        "contentHash": "ZfZ+0VtKJdUB2FR9xDuiRBJXnTOhbtdwUNUCTNxainIWvirQ60Zgq32KKOzDUhhIvfB0p2QZuNwMuL2viewfPw==",
         "dependencies": {
-          "AWSSDK.Core": "[4.1.100.2, 5.0.0)"
+          "AWSSDK.Core": "[4.1.100.4, 5.0.0)"
         }
       },
       "BouncyCastle.Cryptography": {
@@ -860,11 +860,11 @@
       },
       "Sentry.AspNetCore": {
         "type": "CentralTransitive",
-        "requested": "[7.1.0, )",
-        "resolved": "7.1.0",
-        "contentHash": "kUc0X0t5QmZr2xx/Oq4eOf6KhThnpDhPbNQNm/XSIETZRMX1AKPd5F8pEcgl+PsjbCDm2So1fYPyRDYOxbkWkg==",
+        "requested": "[7.1.1, )",
+        "resolved": "7.1.1",
+        "contentHash": "taL4Qkwm5ooatsBi4eEEV3y2hpRB6cqpcPZVtZDzSYzqo3hRhzcqZMhyJge91+eGrE3eCuZSwIFtyAS0FosISA==",
         "dependencies": {
-          "Sentry.Extensions.Logging": "7.1.0"
+          "Sentry.Extensions.Logging": "7.1.1"
         }
       },
       "SkiaSharp": {
