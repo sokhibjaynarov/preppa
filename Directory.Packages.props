@@ -25,11 +25,11 @@
          The Linux native assets must match the SkiaSharp version exactly. -->
     <PackageVersion Include="SkiaSharp" Version="4.159.0" />
     <PackageVersion Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.159.0" />
-    <PackageVersion Include="AWSSDK.S3" Version="4.1.100.2" />
+    <PackageVersion Include="AWSSDK.S3" Version="4.1.100.3" />
   </ItemGroup>
   <ItemGroup Label="Api">
     <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.16" />
-    <PackageVersion Include="Sentry.AspNetCore" Version="7.1.0" />
+    <PackageVersion Include="Sentry.AspNetCore" Version="7.1.1" />
     <!-- Background jobs (SPEC "Background job'lar"); storage in PostgreSQL, schema "hangfire". -->
     <PackageVersion Include="Hangfire.AspNetCore" Version="1.8.25" />
     <PackageVersion Include="Hangfire.PostgreSql" Version="1.21.1" />
